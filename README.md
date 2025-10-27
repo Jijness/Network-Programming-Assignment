@@ -15,7 +15,7 @@
 | 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn906@stu.ptit.edu.vn | ... |
 
 **Tên nhóm:** Nhóm 01 – Lập trình mạng  
-**Chủ đề đã đăng ký:** (…)
+**Chủ đề đã đăng ký:** (RUDP)
 
 ---
 
