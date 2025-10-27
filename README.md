@@ -12,7 +12,7 @@
 |-----|-----------|------|-------|----------|
 | 1 | Nguyễn Hữu Hà | B22DCCN258 | hanh.b22cn258@stu.ptit.edu.vn | ... |
 | 2 | Nguyễn Đăng Trường | B22DCCN881 | truongnd.b22cn881@stu.ptit.edu.vn | ... |
-| 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn881@stu.ptit.edu.vn | ... |
+| 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn906@stu.ptit.edu.vn | ... |
 
 **Tên nhóm:** Nhóm 01 – Lập trình mạng  
 **Chủ đề đã đăng ký:** (…)
