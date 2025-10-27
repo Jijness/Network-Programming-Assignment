@@ -10,9 +10,9 @@
 
 | STT | Họ và Tên | MSSV | Email | Đóng góp |
 |-----|-----------|------|-------|----------|
-| 1 | Nguyễn Văn A | 20IT001 | a@example.com | ... |
-| 2 | Trần Thị B | 20IT002 | b@example.com | ... |
-| 3 | Lê Văn C | 20IT003 | c@example.com | ... |
+| 1 | Nguyễn Hữu Hà | B22DCCN258 | hanh.b22cn258@stu.ptit.edu.vn | ... |
+| 2 | Nguyễn Đăng Trường | B22DCCN881 | truongnd.b22cn881@stu.ptit.edu.vn | ... |
+| 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn881@stu.ptit.edu.vn | ... |
 
 **Tên nhóm:** Nhóm 01 – Lập trình mạng  
 **Chủ đề đã đăng ký:** (…)
