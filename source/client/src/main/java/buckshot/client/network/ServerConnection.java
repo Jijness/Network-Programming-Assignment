@@ -1,5 +1,20 @@
 package buckshot.client.network;
 
+import buckshot.client.ClientApp;
+import buckshot.common.models.GameState;
+import buckshot.common.protocol.Packet;
+import buckshot.common.protocol.PacketType;
+import buckshot.common.protocol.UserAction;
+import javafx.application.Platform;
+import javafx.beans.property.*;
+
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.Socket;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * Mục đích: Lớp Singleton quản lý kết nối Socket đến Server.
  * Chạy một luồng (Thread) ngầm để lắng nghe gói tin đến.
