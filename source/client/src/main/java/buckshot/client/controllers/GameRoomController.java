@@ -111,18 +111,14 @@ public class GameRoomController implements Initializable {
     // Ngắt kết nối và quay về Main Menu
     @FXML
     protected void onBackToMenuClick() {
-        try {
-            if (isPvpGame) {
-                // Chế độ PvP: Gửi yêu cầu "Rời phòng"
-                connection.sendLeaveRequest();
-                // Server sẽ trả về gói tin REQUEST_LEAVE_PVP
-                // và Client sẽ tự động về Menu
-            } else {
-                // Chế độ PvE: Tự về Menu (như cũ)
-                ClientApp.loadScene("views/MainMenu.fxml");
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
+        if (isPvpGame) {
+            // Chế độ PvP: Gửi yêu cầu "Rời phòng"
+            connection.sendLeaveRequest();
+            // Server sẽ trả về gói tin REQUEST_LEAVE_PVP
+            // và Client sẽ tự động về Menu
+        } else {
+            // Chế độ PvE: Tự về Menu (như cũ)
+            ClientApp.loadScene("views/MainMenu.fxml");
         }
     }
 }
