@@ -1,5 +1,7 @@
 package buckshot.server.game;
 
+import buckshot.common.protocol.Packet;
+import buckshot.common.protocol.PacketType;
 import buckshot.server.network.ClientHandler;
 
 import java.util.LinkedList;
@@ -9,7 +11,7 @@ import java.util.Queue;
  * Mục đích: Lớp Singleton quản lý hàng đợi (Queue) tìm trận PvP (chế độ chơi với người khác).
  * Nhận các ClientHandler, ghép cặp họ lại và khởi tạo một GameRoom mới cho họ.
  */
-public class MatchMaker {
+public class Matchmaker {
     // 1. Triển khai Singleton
     private static final Matchmaker instance = new Matchmaker();
 

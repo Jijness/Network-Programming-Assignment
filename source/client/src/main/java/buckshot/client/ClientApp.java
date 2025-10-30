@@ -1,5 +1,13 @@
 package buckshot.client;
 
+import buckshot.client.network.ServerConnection;
+import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+
+import java.io.IOException;
+
 /**
  * Mục đích: Điểm vào (Entry Point) chính của ứng dụng Client.
  * Khởi động JavaFX, quản lý Stage (cửa sổ) chính và xử lý việc chuyển đổi Scene (màn hình).

@@ -1,5 +1,6 @@
 package buckshot.server.game;
 
+import buckshot.common.models.GameState;
 import buckshot.common.protocol.Packet;
 import buckshot.common.protocol.PacketType;
 import buckshot.common.protocol.UserAction;

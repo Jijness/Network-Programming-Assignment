@@ -4,7 +4,7 @@ import java.io.Serializable;
  * Mục đích: Định nghĩa đối tượng (POJO) chứa toàn bộ trạng thái ván game.
  * Được tuần tự hóa (Serializable) để truyền tải qua mạng, đồng bộ trạng thái từ Server về Client.
  */
-public class GameState {
+public class GameState implements Serializable{
     // Thông tin cơ bản
     private int myHealth;
     private int opponentHealth;
