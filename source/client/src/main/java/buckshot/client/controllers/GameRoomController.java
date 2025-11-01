@@ -110,7 +110,7 @@ public class GameRoomController implements Initializable {
     // Xử lý khi nhấn "Quay lại Menu"
     // Ngắt kết nối và quay về Main Menu
     @FXML
-    protected void onBackToMenuClick() {
+    protected void onBackToMenuClick() throws IOException {
         if (isPvpGame) {
             // Chế độ PvP: Gửi yêu cầu "Rời phòng"
             connection.sendLeaveRequest();

@@ -1,280 +1,464 @@
 package buckshot.server.game;
 
 import buckshot.common.models.GameState;
-import buckshot.common.protocol.Packet;
-import buckshot.common.protocol.PacketType;
-import buckshot.common.protocol.UserAction;
+import buckshot.common.protocol.*;
 import buckshot.server.network.ClientHandler;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Random;
+import java.io.Serializable;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Mục đích: Chứa toàn bộ logic cốt lõi của một ván đấu.
- * Quản lý trạng thái (máu, đạn, item), xử lý lượt đi, logic thắng/thua.
- * Quản lý 2 IPlayer và trạng thái lobby sau trận (vote chơi lại, rời phòng).
+ * Mục đích: GameRoom đã được tái cấu trúc thành một "Máy trạng thái" (State Machine).
+ * Quản lý các Pha (GamePhase) và tích hợp logic Item.
  */
 public class GameRoom implements Runnable{
     private final IPlayer player1;
     private final IPlayer player2;
-
-    private int p1Health;
-    private int p2Health;
-    private List<Boolean> shells; // true = đạn thật, false = đạn giả
-    private IPlayer currentPlayer;
-    private IPlayer otherPlayer;
+    private GameState stateP1, stateP2;
+    private GamePhase currentPhase;
+    private IPlayer playerWithTurn;
+    private List<Boolean> shells;
     private final Random random = new Random();
-
+    private int p1Damage = 1, p2Damage = 1;
+    private int p1Health = 4, p2Health = 4;
     private static final int MAX_HEALTH = 4;
-
-    // Thêm các biến Lobby (phòng chơi)
+    private static final int MAX_ITEMS = 8;
+    private List<ItemType> p1Items, p2Items;
+    private List<Boolean> spentShells;
     private int rematchVotes = 0;
-    private boolean isPvpRoom = false;
+    private final boolean isPvpRoom;
 
     public GameRoom(IPlayer player1, IPlayer player2) {
         this.player1 = player1;
         this.player2 = player2;
-        this.p1Health = MAX_HEALTH;
-        this.p2Health = MAX_HEALTH;
-        this.shells = new ArrayList<>();
-
-        // Chọn ngẫu nhiên người chơi bắt đầu
-        this.currentPlayer = (random.nextBoolean()) ? player1 : player2;
-        this.otherPlayer = (this.currentPlayer == player1) ? player2 : player1;
-
-        this.otherPlayer = (this.currentPlayer == player1) ? player2 : player1;
-        // Nếu player2 không phải Bot, thì đây là phòng PvP
         this.isPvpRoom = !(player2 instanceof BotPlayer);
-        System.out.println("GameRoom: " + player1.getPlayerName() + " vs " + player2.getPlayerName() + " bắt đầu! (PvP: " + isPvpRoom + ")");
+        this.shells = new ArrayList<>();
+        this.p1Items = new ArrayList<>();
+        this.p2Items = new ArrayList<>();
+        this.spentShells = new ArrayList<>();
     }
 
-    // Vòng lặp chính của game
+    // Vòng lặp chính của game (State Machine)
     @Override
     public void run() {
         try {
+            initializeGame();
+
+            // Vòng lặp "Game" (sẽ lặp lại mỗi khi hết đạn)
             while (p1Health > 0 && p2Health > 0) {
-                // 1. Nạp đạn (nếu hết đạn)
-                if (shells.isEmpty()) {
-                    loadShells();
-                    sendStateToPlayers("Nạp đạn! " + shells.size() + " viên. Lượt của " + currentPlayer.getPlayerName());
-                    Thread.sleep(6000); // Chờ 6s
+                // GIAI ĐOẠN 1: CHỌN ITEM
+                currentPhase = GamePhase.ITEM_SELECTION;
+                runItemSelectionPhase();
+
+                // GIAI ĐOẠN 2: XEM ĐẠN
+                currentPhase = GamePhase.SHELL_VIEW;
+                loadShells(); // Nạp đạn
+                runShellViewPhase(); // Hiển thị 5s
+
+                // --- GIAI ĐOẠN 3: VÒNG LẶP CHÍNH (Lượt chơi) ---
+                while (!shells.isEmpty() && p1Health > 0 && p2Health > 0) {
+                    // Reset Kính lúp
+                    stateP1.setKnownShell(null);
+                    stateP2.setKnownShell(null);
+
+                    // Kiểm tra Còng tay
+                    if (playerWithTurn.getTurnsWaiting() > 0) {
+                        playerWithTurn.setTurnsWaiting(0);
+                        updateStateAndSend(playerWithTurn.getPlayerName() + " bị còng! Mất lượt.", GamePhase.PLAYER_TURN, GunLocation.CENTER, null);
+                        TimeUnit.SECONDS.sleep(2);
+                        swapTurn();
+                        continue;
+                    }
+
+                    // PHA 3.1: CHỜ HÀNH ĐỘNG
+                    currentPhase = GamePhase.PLAYER_TURN;
+                    runPlayerTurnPhase();
+
+                    // Nếu dùng Beer hết đạn, lập tức nạp đạn mới
+                    if (shells.isEmpty()) {
+                        updateStateAndSend("Hết đạn! Nạp lại...", GamePhase.PLAYER_TURN, GunLocation.CENTER, null);
+                        TimeUnit.SECONDS.sleep(2);
+                        break; // Thoát vòng lặp "Round", quay về vòng lặp "Game" để nạp đạn
+                    }
+
+                    // PHA 3.2: CHỜ BẮN
+                    currentPhase = GamePhase.AWAITING_SHOT;
+                    boolean turnEnds = runAwaitingShotPhase();
+
+                    if (p1Health <= 0 || p2Health <= 0) break;
+                    if (turnEnds) swapTurn();
                 }
-
-                // 2. Gửi trạng thái và yêu cầu hành động
-                sendStateToPlayers("Lượt của " + currentPlayer.getPlayerName());
-                UserAction action = currentPlayer.requestAction();
-
-                // 3. Rút 1 viên đạn
-                boolean isLiveShell = shells.remove(0); // Lấy viên đạn đầu tiên ra
-
-                // 4. Xử lý hành động
-                boolean turnEnds = processAction(action, isLiveShell);
-
-                // 5. Kiểm tra thắng/thua
-                if (p1Health <= 0 || p2Health <= 0) {
-                    break; // Thoát vòng lặp
-                }
-
-                // 6. Đổi lượt (nếu cần)
-                if (turnEnds) {
-                    IPlayer temp = currentPlayer;
-                    currentPlayer = otherPlayer;
-                    otherPlayer = temp;
-                }
+                // (Kết thúc vòng lặp "Round")
             }
-
-            // 7. Kết thúc game
-            announceWinner();
+            // (Kết thúc vòng lặp "Game")
+            // GIAI ĐOẠN 4: KẾT THÚC GAME (LOBBY)
+            currentPhase = GamePhase.GAME_OVER_LOBBY;
+            runGameOverPhase();
 
         } catch (InterruptedException e) {
             System.err.println("GameRoom bị gián đoạn: " + e.getMessage());
         } finally {
-            // Thông báo cho các IPlayer biết game đã kết thúc
-            player1.gameOver();
-            player2.gameOver();
-            System.out.println("GameRoom: Trận đấu kết thúc.");
+            // (Dọn dẹp được xử lý bởi ClientHandler)
+            System.out.println("GameRoom: Trận đấu giữa " + player1.getPlayerName() + " và " + player2.getPlayerName() + " kết thúc.");
         }
     }
+    // =======================================================
+    // LOGIC CỦA CÁC PHA (GAME PHASES)
+    // =======================================================
+    private void initializeGame() {
+        this.p1Health = 4;
+        this.p2Health = 4;
+        this.playerWithTurn = (random.nextBoolean()) ? player1 : player2;
+        player1.resetForNewGame();
+        player2.resetForNewGame();
 
-    // Đếm số đạn thật còn lại
-    private int getLiveShells() {
-        int count = 0;
-        for (boolean shell : shells) if (shell) count++;
-        return count;
+        this.stateP1 = new GameState();
+        this.stateP2 = new GameState();
+
+        this.rematchVotes = 0;
+        this.p1Items.clear();
+        this.p2Items.clear();
+        this.spentShells.clear();
+        resetDamage();
+
+        stateP1.setAmIHandcuffed(false);
+        stateP1.setOpponentHandcuffed(false);
+        stateP2.setAmIHandcuffed(false);
+        stateP2.setOpponentHandcuffed(false);
+
+        // Gán kho đồ (item)
+        stateP1.setMyItems(p1Items); stateP1.setOpponentItems(p2Items);
+        stateP2.setMyItems(p2Items); stateP2.setOpponentItems(p1Items);
+
+        // Gán vỏ đạn
+        this.spentShells.clear();
+        stateP1.setSpentShells(this.spentShells);
+        stateP2.setSpentShells(this.spentShells);
     }
-    // Đếm số đạn giả còn lại
-    private int getBlankShells() {
-        return shells.size() - getLiveShells();
+
+    private void runItemSelectionPhase() throws InterruptedException {
+        // 1. Chuẩn bị item cho mỗi người
+        List<ItemType> p1Choices = generateRandomItems(4);
+        List<ItemType> p2Choices = generateRandomItems(4);
+
+        // 2. CẬP NHẬT stateP1 và stateP2 (cho đầy đủ)
+        stateP1.setItemsToChooseFrom(p1Choices);
+        stateP2.setItemsToChooseFrom(p2Choices);
+
+        // 3. Gửi yêu cầu (Bây giờ cả 2 state đều đủ)
+        updateStateAndSend("Chọn 2 vật phẩm...", GamePhase.ITEM_SELECTION, GunLocation.CENTER, null);
+
+        // 4. Tạo 2 "biến chứa"
+        final List<ItemType>[] p1Picks = new List[1];
+        final List<ItemType>[] p2Picks = new List[1];
+
+        // 5. Tạo và chạy 2 Luồng (Thread) song song
+        Thread p1Thread = new Thread(() -> {
+            try { p1Picks[0] = getPlayerItemPicks(player1, p1Choices); }
+            catch (InterruptedException e) { p1Picks[0] = new ArrayList<>(); }
+        });
+        Thread p2Thread = new Thread(() -> {
+            try { p2Picks[0] = getPlayerItemPicks(player2, p2Choices); }
+            catch (InterruptedException e) { p2Picks[0] = new ArrayList<>(); }
+        });
+        p1Thread.start();
+        p2Thread.start();
+        p1Thread.join();
+        p2Thread.join();
+
+        // 6. Cập nhật kho đồ chính thức
+        p1Items.addAll(p1Picks[0]);
+        p2Items.addAll(p2Picks[0]);
+        if (p1Items.size() > MAX_ITEMS) p1Items = p1Items.subList(0, MAX_ITEMS);
+        if (p2Items.size() > MAX_ITEMS) p2Items = p2Items.subList(0, MAX_ITEMS);
+
+        // 7. Xóa item choice khỏi state
+        stateP1.setItemsToChooseFrom(null);
+        stateP2.setItemsToChooseFrom(null);
     }
 
-    // Nạp 1 loạt đạn mới (tổng ngẫu nhiên, tối đa 8 viên; ít nhất 1 viên đạn thật) - vinh
-    private void loadShells() {
-        // Tổng viên ngẫu nhiên trong khoảng 4...8 (<=8)
-        int totalShells = random.nextInt(4, 9) ; // 4..8
-        int liveShells = random.nextInt(1, totalShells - 1); //(1 ... total - 2)
-        int blankShells = totalShells - liveShells;
+    private List<ItemType> getPlayerItemPicks(IPlayer player, List<ItemType> choices) throws InterruptedException {
+        if (player instanceof BotPlayer) {
+            // Bot tự động chọn 2 item đầu tiên
+            return new ArrayList<>(choices.subList(0, 2));
+        }
 
-        shells.clear();
-        for (int i = 0; i < liveShells; i++) shells.add(true);
-        for (int i = 0; i < blankShells; i++) shells.add(false);
-        Collections.shuffle(shells); // Xáo trộn vị trí đạn
+        // Người thật: Chờ gói tin CLIENT_PICKS_ITEMS
+        Packet packet = player.requestAction();
+        if (packet != null && packet.getType() == PacketType.CLIENT_PICKS_ITEMS) {
+            return (List<ItemType>) packet.getPayload();
+        }
+        return new ArrayList<>(); // Trả về list rỗng nếu có lỗi
     }
 
-    // Xử lý hành động của người chơi và trả về true nếu lượt chơi kết thúc -- vinh
-    private boolean processAction(UserAction action, boolean isLiveShell) throws InterruptedException {
-        if (action == UserAction.SHOOT_OPPONENT) {
-            if (isLiveShell) {
-                // Bắn trúng đối thủ (đạn thật)
-                if (otherPlayer == player1) p1Health--; else p2Health--;
-                sendStateToPlayers(currentPlayer.getPlayerName() + " bắn đối thủ. Trúng!");
-                Thread.sleep(1500);
-                return false; // bắn trúng đối thủ thì thêm lượt
-            } else {
-                // Bắn trượt (đạn giả)
-                sendStateToPlayers(currentPlayer.getPlayerName() + " bắn đối thủ. Trượt (đạn giả)!");
-                Thread.sleep(1500);
-                return true; // bắn trượt thì mất lượt
+    private void runShellViewPhase() throws InterruptedException {
+        // Tạo một ArrayList (là Serializable) từ List
+        ArrayList<Boolean> serializableShells = new ArrayList<>(shells);
+        // Gửi đạn theo thứ tự (Thật trước -> Giả sau). Client sẽ tự hiển thị 8 ô
+        int liveCount = 0;
+        for (boolean s : serializableShells) if (s) liveCount++;
+        int blankCount = serializableShells.size() - liveCount;
+        Map<Boolean, Integer> shellMap = Map.of(true, liveCount, false, blankCount);
+        stateP1.setShellCountForPreview(shellMap);
+        stateP2.setShellCountForPreview(shellMap);
+
+        // Gửi packet chứa danh sách đạn (để Client biết)
+        player1.sendPacket(new Packet(PacketType.SERVER_SHOWS_SHELLS, serializableShells));
+        player2.sendPacket(new Packet(PacketType.SERVER_SHOWS_SHELLS, serializableShells));
+
+        updateStateAndSend("Ghi nhớ các viên đạn...", GamePhase.SHELL_VIEW, GunLocation.CENTER);
+        TimeUnit.SECONDS.sleep(5); // Chờ 5s
+    }
+
+    private void runPlayerTurnPhase() throws InterruptedException {
+        updateStateAndSend("Lượt của " + playerWithTurn.getPlayerName(), GamePhase.PLAYER_TURN, GunLocation.CENTER);
+
+        while (true) {
+            // Kiểm tra hết đạn ngay đầu vòng lặp
+            if (shells.isEmpty()) break;
+            Packet packet = playerWithTurn.requestAction();
+            if (packet == null) continue;
+
+            if (packet.getType() == PacketType.CLIENT_USES_ITEM) {
+                // Xử lý logic dùng Item
+                ItemType item = (ItemType) packet.getPayload();
+                boolean itemUsed = processItem(item);
+                // Thêm tên người dùng vào thông báo
+                String itemMessage = playerWithTurn.getPlayerName() + (itemUsed ? " đã dùng " : " không thể dùng ") + item.name();
+                updateStateAndSend(itemMessage, GamePhase.PLAYER_TURN, GunLocation.CENTER, itemMessage);
+
+            } else if (packet.getType() == PacketType.CLIENT_GRABS_GUN) {
+                updateStateAndSend("Chờ bắn...", GamePhase.AWAITING_SHOT, (playerWithTurn == player1) ? GunLocation.PLAYER : GunLocation.OPPONENT, null);
+                break;
             }
         }
-        else if (action == UserAction.SHOOT_SELF) {
-            if (isLiveShell) {
-                // Tự sát (đạn thật) -> Mất máu, mất lượt
-                if (currentPlayer == player1) p1Health--; else p2Health--;
-                sendStateToPlayers(currentPlayer.getPlayerName() + " tự bắn mình... trúng đạn thật. Mất lượt!");
-                Thread.sleep(1500); // Chờ 1.5s
-                return true;
-            } else {
-                // Bắn mình (đạn giả) -> Không mất máu, được thêm lượt
-                sendStateToPlayers(currentPlayer.getPlayerName() + " tự bắn mình... là đạn giả. Được thêm lượt!");
-                Thread.sleep(1500); // Chờ 1.5s
-                return false; // Không mất lượt
-            }
-        }
-
-        return true; // Mặc định là mất lượt
     }
-    private void announceWinner() {
+
+    private boolean runAwaitingShotPhase() throws InterruptedException {
+        Packet packet = playerWithTurn.requestAction();
+        if (packet != null && packet.getType() == PacketType.PLAYER_ACTION) {
+            UserAction action = (UserAction) packet.getPayload();
+
+            // Lấy đạn
+            boolean isLiveShell = shells.remove(0);
+            this.spentShells.add(isLiveShell);
+
+            boolean isShotSelf = (action == UserAction.SHOOT_SELF);
+            // Tạo payload mới chứa cả 2 thông tin
+            // (Map là Serializable, nên có thể gửi qua mạng)
+            Map<String, Boolean> payload = Map.of(
+                    "isLive", isLiveShell,
+                    "isShotSelf", isShotSelf
+            );
+
+            // Gửi animation cho Client
+            Packet animPacket = new Packet(PacketType.SHOT_FIRED_ANIMATION, (Serializable)  payload);
+            player1.sendPacket(animPacket);
+            player2.sendPacket(animPacket);
+
+            // Xử lý phát bắn
+            return processShot(action, isLiveShell);
+        }
+        return true; // Mặc định mất lượt nếu có lỗi
+    }
+
+    private void runGameOverPhase() {
+        // Logic Vote (Giữ nguyên code cũ của bạn)
         boolean p1Wins = p2Health <= 0;
         String winner = p1Wins ? player1.getPlayerName() : player2.getPlayerName();
+        stateP1.setWinnerName(winner);
+        stateP2.setWinnerName(winner);
 
         String finalMsg = "Kết thúc! " + winner + " thắng!";
         if (isPvpRoom) {
-            finalMsg += " (Vote: 0/2)"; // Thêm trạng thái vote ban đầu
-        }
-
-        // Gửi trạng thái Game Over cho cả 2
-        sendStateToPlayers(finalMsg, true);
-    }
-    private void sendStateToPlayers(String message) {
-        sendStateToPlayers(message, false); // Mặc định là game chưa kết thúc
-    }
-    // Gửi trạng thái game cho cả 2 người chơi
-    private void sendStateToPlayers(String message, boolean gameOver) {
-        GameState stateP1 = createGameStateForPlayer(player1, message, gameOver, (p2Health <= 0 ? player1.getPlayerName() : (p1Health <= 0 ? player2.getPlayerName() : null)));
-        GameState stateP2 = createGameStateForPlayer(player2, message, gameOver, (p2Health <= 0 ? player1.getPlayerName() : (p1Health <= 0 ? player2.getPlayerName() : null)));
-
-        player1.sendGameState(stateP1);
-        player2.sendGameState(stateP2);
-    }
-
-    // Tạo đối tượng GameState tùy chỉnh cho từng người chơi
-    private GameState createGameStateForPlayer(IPlayer player, String message, boolean gameOver, String winner) {
-        GameState state = new GameState();
-        if (player == player1) {
-            state.setMyHealth(p1Health);
-            state.setOpponentHealth(p2Health);
-            state.setOpponentName(player2.getPlayerName());
+            finalMsg += " (Vote: 0/2)";
+            updateStateAndSend(finalMsg, GamePhase.GAME_OVER_LOBBY, GunLocation.CENTER);
         } else {
-            state.setMyHealth(p2Health);
-            state.setOpponentHealth(p1Health);
-            state.setOpponentName(player1.getPlayerName());
+            // PvE thì không cần vote
+            updateStateAndSend(finalMsg, GamePhase.GAME_OVER_LOBBY, GunLocation.CENTER);
         }
 
-        int live = 0;
-        int blank = 0;
-        for (boolean shell : shells) {
-            if (shell) live++; else blank++;
-        }
-        state.setLiveShells(live);
-        state.setBlankShells(blank);
-
-        state.setMyTurn(player == currentPlayer && !gameOver); // Chỉ là lượt của bạn NẾU game chưa kết thúc
-        state.setMessage(message);
-        state.setGameOver(gameOver);
-        state.setWinnerName(winner);
-
-        return state;
+        // Gửi gói tin GAME_OVER riêng (để kích hoạt logic)
+        player1.sendPacket(new Packet(PacketType.GAME_OVER, null));
+        player2.sendPacket(new Packet(PacketType.GAME_OVER, null));
     }
 
-    // Hàm này được ClientHandler gọi khi nhận được gói tin từ Client
-    // CHỈ xử lý khi game đã kết thúc (tức là sau khi run() đã xong)
+    // LOGIC HELPER
+
+
+    // Xử lý logic bắn, return true nếu lượt chơi kết thúc
+    private boolean processShot(UserAction action, boolean isLiveShell) {
+        int damage = (playerWithTurn == player1) ? p1Damage : p2Damage;
+        resetDamage();
+
+        if (action == UserAction.SHOOT_SELF) {
+            if (isLiveShell) {
+                // Tự bắn trúng -> Mất lượt
+                if (playerWithTurn == player1) p1Health -= damage; else p2Health -= damage;
+                return true;
+            } else return false;
+        } else if (action == UserAction.SHOOT_OPPONENT) {
+            if (isLiveShell) {
+                // Bắn trúng đối thủ -> Thêm lượt
+                if (playerWithTurn == player1) p2Health -= damage; else p1Health -= damage;
+                return false;
+            } else return true;
+        }
+        return true;
+    }
+
+    // Xử lý logic dùng Item, return true nếu item được dùng thành công
+    private boolean processItem(ItemType item) {
+        // Xác định ai là người dùng, ai là mục tiêu
+        GameState userState = (playerWithTurn == player1) ? stateP1 : stateP2;
+        GameState targetState = (playerWithTurn == player1) ? stateP2 : stateP1;
+        IPlayer targetPlayer = (playerWithTurn == player1) ? player2 : player1;
+
+        if (!userState.getMyItems().contains(item)) return false;
+
+        switch (item) {
+            case SAW:
+                if (playerWithTurn == player1) p1Damage = 2; else p2Damage = 2;
+                stateP1.setGunSawedOff(true); stateP2.setGunSawedOff(true);
+                break;
+            case BEER:
+                if (shells.isEmpty()) return false;
+                boolean ejectedShell = shells.remove(0); // Lấy viên đạn ra
+                spentShells.add(ejectedShell);
+                break;
+            case CIGARETTE:
+                if (playerWithTurn == player1) {
+                    if (p1Health < MAX_HEALTH) p1Health++;
+                } else {
+                    if (p2Health < MAX_HEALTH) p2Health++;
+                }
+                break;
+            case MAGNIFYING_GLASS:
+                if (shells.isEmpty()) return false;
+                userState.setKnownShell(shells.get(0));
+                playerWithTurn.sendPacket(new Packet(PacketType.GAME_UPDATE, userState));
+                break;
+            case HANDCUFFS:
+                if (targetPlayer.getTurnsWaiting() > 0) return false;
+                targetPlayer.setTurnsWaiting(1);
+                targetState.setAmIHandcuffed(true);
+                userState.setOpponentHandcuffed(true);
+                break;
+        }
+        userState.getMyItems().remove(item);
+        return true;
+    }
+
+    // CÁC HÀM QUẢN LÝ KHÁC
+    private List<ItemType> generateRandomItems(int count) {
+        List<ItemType> items = new ArrayList<>();
+        ItemType[] pool = ItemType.values();
+        for (int i = 0; i < count; i++) {
+            items.add(pool[random.nextInt(pool.length)]);
+        }
+        return items;
+    }
+
+    private void loadShells() {
+        int totalShells = random.nextInt(7) + 2; // Nạp từ 2 đến 8 viên
+        int liveShells = random.nextInt(totalShells - 1) + 1; // Ít nhất 1 đạn thật
+        int blankShells = totalShells - liveShells;
+        shells.clear();
+        this.spentShells.clear();
+        for (int i = 0; i < liveShells; i++) shells.add(true);
+        for (int i = 0; i < blankShells; i++) shells.add(false);
+        Collections.shuffle(shells);
+
+        stateP1.setAmIHandcuffed(false);
+        stateP1.setOpponentHandcuffed(false);
+        stateP2.setAmIHandcuffed(false);
+        stateP2.setOpponentHandcuffed(false);
+    }
+
+    private void swapTurn() {
+        this.playerWithTurn = (playerWithTurn == player1) ? player2 : player1;
+    }
+
+    private void resetDamage() {
+        p1Damage = 1;
+        p2Damage = 1;
+        stateP1.setGunSawedOff(false);
+        stateP2.setGunSawedOff(false);
+    }
+    // Hàm trung tâm để cập nhật và gửi GameState
+    private void updateStateAndSend(String message, GamePhase phase, GunLocation gunLoc) {
+        updateStateAndSend(message, phase, gunLoc, null);
+    }
+    // Hàm trung tâm để cập nhật và gửi GameState (có itemUserMessage)
+    private void updateStateAndSend(String message, GamePhase phase, GunLocation gunLoc, String itemUserMessage) {
+        // Cập nhật State cho Player 1
+        stateP1.setCurrentPhase(phase);
+        stateP1.setMessage(message);
+        stateP1.setMyHealth(p1Health);
+        stateP1.setOpponentHealth(p2Health);
+        stateP1.setOpponentName(player2.getPlayerName());
+        stateP1.setAmIHandcuffed(player1.getTurnsWaiting() > 0);
+        stateP1.setOpponentHandcuffed(player2.getTurnsWaiting() > 0);
+        stateP1.setGunLocation( (gunLoc == GunLocation.PLAYER) ? GunLocation.PLAYER : (gunLoc == GunLocation.OPPONENT) ? GunLocation.OPPONENT : GunLocation.CENTER );
+        stateP1.setMyTurn(playerWithTurn == player1 && phase != GamePhase.GAME_OVER_LOBBY);
+        stateP1.setGameOver(phase == GamePhase.GAME_OVER_LOBBY);
+        stateP1.setItemUserMessage(itemUserMessage);
+
+        // Cập nhật State cho Player 2
+        stateP2.setCurrentPhase(phase);
+        stateP2.setMessage(message);
+        stateP2.setMyHealth(p2Health);
+        stateP2.setOpponentHealth(p1Health);
+        stateP2.setOpponentName(player1.getPlayerName());
+        stateP2.setAmIHandcuffed(player2.getTurnsWaiting() > 0);
+        stateP2.setOpponentHandcuffed(player1.getTurnsWaiting() > 0);
+        stateP2.setGunLocation( (gunLoc == GunLocation.PLAYER) ? GunLocation.OPPONENT : (gunLoc == GunLocation.OPPONENT) ? GunLocation.PLAYER : GunLocation.CENTER );
+        stateP2.setMyTurn(playerWithTurn == player2 && phase != GamePhase.GAME_OVER_LOBBY);
+        stateP2.setGameOver(phase == GamePhase.GAME_OVER_LOBBY);
+        stateP2.setItemUserMessage(itemUserMessage);
+
+        sendStateTo(player1);
+        sendStateTo(player2);
+    }
+
+    private void sendStateTo(IPlayer player) {
+        GameState stateToSend = (player == player1) ? stateP1 : stateP2;
+        player.sendPacket(new Packet(PacketType.GAME_UPDATE, stateToSend));
+    }
+
+    // --- Logic Lobby (Giữ nguyên) ---
     public synchronized void handleLobbyPacket(IPlayer player, Packet packet) {
-        if (!isPvpRoom) return; // Chỉ PvP mới có logic này
-
-        if (packet.getType() == PacketType.REQUEST_REMATCH_PVP) {
-            handleVote(player);
-        } else if (packet.getType() == PacketType.REQUEST_LEAVE_PVP) {
-            handleLeave(player);
-        }
+        if (!isPvpRoom) return;
+        if (packet.getType() == PacketType.REQUEST_REMATCH_PVP) handleVote(player);
+        else if (packet.getType() == PacketType.REQUEST_LEAVE_PVP) handleLeave(player);
     }
-    // Xử lý khi có người chơi vote "Chơi lại"
     private void handleVote(IPlayer voter) {
         rematchVotes++;
-        // Thông báo cho cả 2 người chơi
-        String voteMsg = "Kết thúc! " + (p1Health > 0 ? player1.getPlayerName() : player2.getPlayerName()) + " thắng! (Vote: " + rematchVotes + "/2)";
-        sendStateToPlayers(voteMsg, true); // Gửi trạng thái game over với thông báo vote
+        String voteMsg = "Kết thúc! " + stateP1.getWinnerName() + " thắng! (Vote: " + rematchVotes + "/2)";
+        stateP1.setRematchVoteStatus(rematchVotes + "/2");
+        stateP2.setRematchVoteStatus(rematchVotes + "/2");
+        updateStateAndSend(voteMsg, GamePhase.GAME_OVER_LOBBY, GunLocation.CENTER);
 
-        // Nếu đủ 2 vote
         if (rematchVotes == 2) {
             System.out.println("GameRoom: Cả 2 đồng ý chơi lại. Reset trận...");
-            // Reset và bắt đầu trận mới trên một Thread mới
-            resetGame();
-            new Thread(this).start();
+            new Thread(this).start(); // Chạy lại chính nó (this) trên Thread mới
         }
     }
-    // Xử lý khi có người chơi "Quay lại Menu"
     private void handleLeave(IPlayer leaver) {
-        System.out.println("GameRoom: " + leaver.getPlayerName() + " đã rời phòng.");
-        // Tìm người chơi còn lại
         IPlayer remainingPlayer = (leaver == player1) ? player2 : player1;
-
-        // (Đây là logic đơn giản: 1 người rời, cả 2 cùng bị kick)
-        // (Logic countdown 10s sẽ phức tạp hơn nhiều)
-        // Kiểm tra xem người chơi có phải là người thật không
         if (leaver instanceof ClientHandler) {
-            // Ép kiểu (cast) về ClientHandler
-            ClientHandler leaverHandler = (ClientHandler) leaver;
-            // Bây giờ mới có thể gọi sendPacket()
-            leaverHandler.sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, "OK_LEAVE"));
+            ((ClientHandler) leaver).sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, "OK_LEAVE"));
         }
-
         if (remainingPlayer instanceof ClientHandler) {
-            ClientHandler remainingHandler = (ClientHandler) remainingPlayer;
-            remainingHandler.sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, "OPPONENT_LEFT"));
+            ((ClientHandler) remainingPlayer).sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, "OPPONENT_LEFT"));
         }
     }
-    // Xử lý khi người chơi đột ngột ngắt kết nối (tắt game)
     public synchronized void handlePlayerDisconnect(IPlayer leaver) {
-        if (!isPvpRoom) return; // Chỉ PvP mới quan tâm
-
-        System.out.println("GameRoom: " + leaver.getPlayerName() + " đã ngắt kết nối.");
+        if (!isPvpRoom) return;
         IPlayer remainingPlayer = (leaver == player1) ? player2 : player1;
-        // Bảo người còn lại về Menu
         if (remainingPlayer instanceof ClientHandler) {
-            ClientHandler remainingHandler = (ClientHandler) remainingPlayer;
-            remainingHandler.sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, "OPPONENT_LEFT"));
+            ((ClientHandler) remainingPlayer).sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, "OPPONENT_LEFT"));
         }
-    }
-
-    // Reset trạng thái game để chơi lại
-    private void resetGame() {
-        this.p1Health = MAX_HEALTH;
-        this.p2Health = MAX_HEALTH;
-        this.shells.clear();
-        this.rematchVotes = 0;
-        this.currentPlayer = (random.nextBoolean()) ? player1 : player2;
-        this.otherPlayer = (this.currentPlayer == player1) ? player2 : player1;
     }
 }

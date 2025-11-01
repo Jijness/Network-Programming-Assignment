@@ -1,0 +1,5 @@
+buckshot\client\controllers\MainMenuController.class
+buckshot\client\ClientApp.class
+buckshot\client\network\ServerConnection.class
+buckshot\client\controllers\GameRoomController.class
+buckshot\client\network\ServerConnection$1.class
