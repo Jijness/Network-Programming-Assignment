@@ -8,8 +8,10 @@ import java.util.LinkedList;
 import java.util.Queue;
 
 /**
- * Mục đích: Lớp Singleton quản lý hàng đợi (Queue) tìm trận PvP (chế độ chơi với người khác).
- * Nhận các ClientHandler, ghép cặp họ lại và khởi tạo một GameRoom mới cho họ.
+ * Lớp Matchmaker (Singleton)
+ * Quản lý hàng đợi tìm trận PvP và khởi tạo các phòng game (cả PvP và PvE).
+ * Các phương thức là "synchronized" để đảm bảo an toàn khi nhiều ClientHandler
+ * gọi cùng lúc (an toàn về luồng - thread-safe).
  */
 public class Matchmaker {
     // 1. Triển khai Singleton

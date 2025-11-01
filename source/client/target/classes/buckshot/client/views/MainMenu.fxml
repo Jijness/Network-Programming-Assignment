@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.geometry.Insets?>
+
+<?import javafx.scene.control.TextField?>
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="buckshot.client.controllers.MainMenuController"
+      alignment="CENTER" spacing="10">
+
+    <padding>
+        <Insets top="20" right="20" bottom="20" left="20"/>
+    </padding>
+
+    <Label text="Chọn chế độ chơi:"/>
+
+    <TextField fx:id="playerNameField" promptText="Nhập tên của bạn"/>
+
+    <Button fx:id="pveButton" text="Chơi với máy (PvE)" onAction="#onPveButtonClick"/>
+
+    <Button fx:id="pvpButton" text="Tìm trận PvP" onAction="#onPvpButtonClick"/>
+
+    <Label fx:id="statusLabel" text=""/>
+
+</VBox>
