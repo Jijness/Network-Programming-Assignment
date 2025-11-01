@@ -42,7 +42,7 @@
                                     <clip><Circle radius="40" centerX="40" centerY="40"/></clip>
                                 </ImageView>
                                 <Rectangle fx:id="playerDamageOverlay" width="80" height="80" fill="#FF000080" arcWidth="80" arcHeight="80" visible="false"/>
-                                <ImageView fx:id="playerShotEffect" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true" visible="false" />
+                                <ImageView fx:id="playerShotEffect" fitHeight="200.0" fitWidth="200.0" pickOnBounds="true" preserveRatio="true" visible="false" mouseTransparent="true"/>
                             </StackPane>
                         </graphic>
                     </Button>
@@ -74,7 +74,7 @@
                                     <clip><Circle radius="40" centerX="40" centerY="40"/></clip>
                                 </ImageView>
                                 <Rectangle fx:id="opponentDamageOverlay" width="80" height="80" fill="#FF000080" arcWidth="80" arcHeight="80" visible="false"/>
-                                <ImageView fx:id="opponentShotEffect" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true" visible="false" />
+                                <ImageView fx:id="opponentShotEffect" fitHeight="200.0" fitWidth="200.0" pickOnBounds="true" preserveRatio="true" visible="false" mouseTransparent="true"/>
                             </StackPane>
                         </graphic>
                     </Button>
@@ -122,12 +122,6 @@
                             <children>
                                 <VBox fx:id="itemChoiceBox" alignment="CENTER" spacing="15.0" visible="false">
                                     <Label fx:id="itemChoiceLabel" text="Chọn 2 vật phẩm:" textFill="white" styleClass="label-message"/>
-                                    <!--                                    <HBox alignment="CENTER" spacing="10.0">-->
-                                    <!--                                        <Button fx:id="choiceBtn1" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
-                                    <!--                                        <Button fx:id="choiceBtn2" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
-                                    <!--                                        <Button fx:id="choiceBtn3" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
-                                    <!--                                        <Button fx:id="choiceBtn4" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
-                                    <!--                                    </HBox>-->
                                     <HBox fx:id="itemChoiceContainer" alignment="CENTER" spacing="20.0" fillHeight="true"
                                           maxWidth="Infinity" prefHeight="90">
                                         <Button fx:id="choiceBtn1" onAction="#onItemChoiceClick" styleClass="item-slot" HBox.hgrow="ALWAYS"/>

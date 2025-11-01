@@ -592,9 +592,16 @@ public class GameRoomController implements Initializable {
         // 3. Chạy hiệu ứng trên AVATAR
         playAvatarShotEffect(isLive, isTargetingSelf);
         // 4. Chạy hiệu ứng trên SÚNG
+
+        gunToShow.setImage(null);
+        gunToShow.setOpacity(0.99); // ép refresh
+        gunToShow.setVisible(false);
+
         gunToShow.setImage(isLive ? fireGunImage : smokeGunImage);
-        gunToShow.setOpacity(1.0);
         gunToShow.setVisible(true);
+        gunToShow.setOpacity(1.0);
+        gunToShow.applyCss();
+        gunToShow.setFitWidth(gunToShow.getFitWidth()); // ép layout lại
         // 5. Tạo một khoảng dừng 2.5 giây (cho khớp với hiệu ứng avatar)
         PauseTransition delay = new PauseTransition(Duration.seconds(2.5));
 

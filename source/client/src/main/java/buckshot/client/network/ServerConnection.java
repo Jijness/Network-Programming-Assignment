@@ -136,6 +136,7 @@ public class ServerConnection {
                     @SuppressWarnings("unchecked")
                     Map<String, Boolean> shotData = (Map<String, Boolean>) packet.getPayload();
                     shotAnimation.set(shotData);
+                    shotAnimation.set(null);
                     break;
 
                 // --- PACKET CẬP NHẬT CHÍNH ---
