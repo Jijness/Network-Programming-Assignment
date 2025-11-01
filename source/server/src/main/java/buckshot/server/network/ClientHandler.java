@@ -1,9 +1,8 @@
 package buckshot.server.network;
 
-import buckshot.common.models.GameState;
+
 import buckshot.common.protocol.Packet;
 import buckshot.common.protocol.PacketType;
-import buckshot.common.protocol.UserAction;
 import buckshot.server.game.GameRoom;
 import buckshot.server.game.IPlayer;
 import buckshot.server.game.Matchmaker;
@@ -16,45 +15,35 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * Mục đích: Quản lý kết nối Socket và luồng (Thread) cho MỘT client.
- * Lắng nghe các gói tin từ client, xử lý yêu cầu (tìm trận, chơi lại) hoặc chuyển tiếp hành động (PLAYER_ACTION) vào GameRoom.
- * Implement IPlayer để đại diện cho một người chơi thật trong GameRoom.
+ * Mục đích: ClientHandler đã nâng cấp để xử lý tất cả các PacketType.
+ * Nó đưa các gói tin "hành động" vào hàng đợi để GameRoom xử lý.
  */
-public class ClientHandler extends Thread implements IPlayer{
+public class ClientHandler extends Thread implements IPlayer {
     private final Socket socket;
     private ObjectOutputStream out;
     private ObjectInputStream in;
     private String playerName;
 
-    // Hàng đợi này dùng để chờ hành động từ Client
-    // GameRoom sẽ gọi requestAction() và bị block (chờ) cho đến khi Client gửi gì đó.
-    private final BlockingQueue<UserAction> actionQueue = new LinkedBlockingQueue<>(1);
-
+    // Hàng đợi này chứa các GÓI TIN (Packet), không chỉ UserAction
+    private final BlockingQueue<Packet> actionQueue = new LinkedBlockingQueue<>();
     private volatile boolean isRunning = true;
+
     private GameRoom currentGameRoom = null;
-    private volatile boolean isInGame = false; // Cờ hiệu để biết khi nào đang trong trận
+    private int turnsWaiting = 0;
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
-        // Tạm đặt tên player theo ID của Socket
-        this.playerName = "Player_"+ socket.getPort();
-    }
-
-    public void setCurrentGameRoom(GameRoom currentGameRoom) {
-        this.currentGameRoom = currentGameRoom;
-    }
-
-    public void setInGame(boolean inGame) {
-        isInGame = inGame;
+        this.playerName = "Player_" + socket.getPort();
     }
 
     @Override
     public void run() {
         try {
-            out = new ObjectOutputStream(socket.getOutputStream());
             in = new ObjectInputStream(socket.getInputStream());
+            out = new ObjectOutputStream(socket.getOutputStream());
+            out.flush();
 
-            // 1. Đọc gói tin đầu tiên (Luôn luôn là yêu cầu tìm trận)
+            // 1. Đọc gói tin đầu tiên (Luôn là yêu cầu tìm trận)
             Packet firstPacket = (Packet) in.readObject();
             handleMatchRequest(firstPacket);
 
@@ -63,40 +52,40 @@ public class ClientHandler extends Thread implements IPlayer{
                 Packet packetIn = (Packet) in.readObject();
 
                 switch (packetIn.getType()) {
+                    // --- CÁC GÓI TIN HÀNH ĐỘNG (ĐƯA VÀO HÀNG ĐỢI) ---
+                    case CLIENT_PICKS_ITEMS:
+                    case CLIENT_GRABS_GUN:
+                    case CLIENT_USES_ITEM:
                     case PLAYER_ACTION:
-                        // Nếu là hành động trong game, bỏ vào hàng đợi
-                        if (isInGame) {
-                            actionQueue.put((UserAction) packetIn.getPayload());
-                        }
+                        actionQueue.put(packetIn);
                         break;
 
-                    // Client yêu cầu "Chơi lại" (PvE)
-                    case REQUEST_MATCH_PVE:
-                        // Client yêu cầu "Chơi lại" (PvP)
-                    case REQUEST_MATCH_PVP:
-                        handleMatchRequest(packetIn);
-                        break;
-
-                    // Client (PvP) vote "Chơi lại" sau khi game kết thúc
+                    // --- CÁC GÓI TIN LOBBY (GỌI TRỰC TIẾP GAMEROOM) ---
                     case REQUEST_REMATCH_PVP:
-                        // Client (PvP) "Quay lại Menu" sau khi game kết thúc
                     case REQUEST_LEAVE_PVP:
                         if (currentGameRoom != null) {
                             currentGameRoom.handleLobbyPacket(this, packetIn);
                         }
                         break;
+
+                    // --- CÁC GÓI TIN TÌM TRẬN (GỌI MATCHMAKER) ---
+                    case REQUEST_MATCH_PVE:
+                    case REQUEST_MATCH_PVP:
+                        handleMatchRequest(packetIn);
+                        break;
+
+                    default:
+                        System.out.println("ClientHandler: Nhận được packet không xác định: " + packetIn.getType());
                 }
             }
         } catch (IOException | ClassNotFoundException | InterruptedException e) {
             if (isRunning) {
-                System.err.println("ClientHandler " + playerName + " Lỗi: " + e.getMessage());
+                System.out.println("ClientHandler: " + playerName + " đã ngắt kết nối.");
             }
         } finally {
-            if (currentGameRoom != null) {
-                currentGameRoom.handlePlayerDisconnect((IPlayer) this);
-            }
+            if (currentGameRoom != null) currentGameRoom.handlePlayerDisconnect(this);
             Matchmaker.getInstance().removePlayerFromQueue(this);
-            cleanup(); // Dọn dẹp
+            cleanup();
         }
     }
 
@@ -114,69 +103,64 @@ public class ClientHandler extends Thread implements IPlayer{
         }
     }
 
-    // Các phương thức implement từ IPlayer (dùng bởi GameRoom)
+    // =======================================================
+    // TRIỂN KHAI (IMPLEMENT) IPLAYER
+    // =======================================================
 
     @Override
-    public void sendGameState(GameState state) {
-        // Gửi trạng thái game mới cho Client qua Socket
-        sendPacket(new Packet(PacketType.GAME_UPDATE, state));
-    }
-
-    @Override
-    public UserAction requestAction() {
+    public Packet requestAction() {
         try {
-            // Xóa hàng đợi cũ (đề phòng)
-            actionQueue.clear();
-            // Yêu cầu Client hành động (chúng ta không cần gửi gì,
-            // vì Client sẽ tự biết là lượt mình dựa trên GameState)
-
-            // Lệnh này sẽ "treo" (block) Thread của GameRoom
-            // cho đến khi ClientHandler (ở hàm run()) nhận được hành động và put() vào queue.
+            // Treo (block) Thread của GameRoom cho đến khi Client gửi hành động
             return actionQueue.take();
         } catch (InterruptedException e) {
-            System.err.println("GameRoom chờ Client " + playerName + " bị gián đoạn.");
             Thread.currentThread().interrupt();
-            return null; // Trả về null nếu có lỗi
+            return null;
         }
     }
 
     @Override
-    public String getPlayerName() {
-        return this.playerName;
-    }
-
-    @Override
-    public void gameOver() {
-        this.isInGame = false;
-        System.out.println("ClientHandler: Game over for " + playerName + ". Waiting for client to disconnect.");
-        sendPacket(new Packet(PacketType.GAME_OVER, "Game Over!"));
-    }
-
-    // Các phương thức nội bộ
-
-    // Gửi một gói tin (Packet) cho Client
     public void sendPacket(Packet packet) {
         try {
             if (out != null) {
                 out.writeObject(packet);
-                out.flush(); // Đẩy dữ liệu đi ngay
-                out.reset(); // Xóa cache của ObjectOutputStream (RẤT QUAN TRỌNG)
+                out.flush();
+                out.reset();
             }
         } catch (IOException e) {
             System.err.println("Lỗi gửi packet cho " + playerName + ": " + e.getMessage());
-            cleanup(); // Nếu gửi lỗi -> client mất kết nối -> dọn dẹp
+            cleanup();
         }
     }
 
-    // Dọn dẹp tài nguyên (đóng Socket, Stream)
+    @Override
+    public String getPlayerName() { return this.playerName; }
+
+    @Override
+    public void setTurnsWaiting(int turns) { this.turnsWaiting = turns; }
+
+    @Override
+    public int getTurnsWaiting() { return this.turnsWaiting; }
+
+    @Override
+    public void setCurrentGameRoom(GameRoom room) { this.currentGameRoom = room; }
+
+    @Override
+    public void setInGame(boolean inGame) { /* Client tự biết qua GamePhase */ }
+
+    @Override
+    public void resetForNewGame() {
+        actionQueue.clear();
+        this.turnsWaiting = 0;
+    }
+
     private void cleanup() {
         this.isRunning = false;
-        try{
-            if(in != null) in.close();
-            if(out != null) out.close();
-            if(socket != null) socket.close();
+        try {
+            if (in != null) in.close();
+            if (out != null) out.close();
+            if (socket != null && !socket.isClosed()) socket.close();
             System.out.println("ClientHandler: Đã đóng kết nối với " + playerName);
-        }catch(IOException e){
+        } catch (IOException e) {
             System.err.println("Lỗi khi dọn dẹp ClientHandler: " + e.getMessage());
         }
     }
