@@ -2,6 +2,7 @@ package buckshot.client.network;
 
 import buckshot.client.ClientApp;
 import buckshot.common.models.GameState;
+import buckshot.common.protocol.ItemType;
 import buckshot.common.protocol.Packet;
 import buckshot.common.protocol.PacketType;
 import buckshot.common.protocol.UserAction;
@@ -12,16 +13,21 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Mục đích: Lớp Singleton quản lý kết nối Socket đến Server.
- * Chạy một luồng (Thread) ngầm để lắng nghe gói tin đến.
- * Cung cấp các JavaFX Property (GameState, isMyTurn...) để các Controller "bind" (liên kết) dữ liệu vào UI.
+ * Lớp ServerConnection (Singleton)
+ * Quản lý Socket, Stream, và một luồng (Thread) lắng nghe Server.
+ * Cung cấp các "Property" (JavaFX) để UI có thể "bind" (liên kết) vào.
  */
 public class ServerConnection {
     private String playerName = "Player";
+    private PacketType lastMatchRequestType;
+    private String lastPlayerName;
 
     // 1. Triển khai Singleton
     private static ServerConnection instance;
@@ -38,18 +44,20 @@ public class ServerConnection {
     private ObjectOutputStream outStream;
     private ObjectInputStream inStream;
     private volatile boolean isRunning = false;
-    private PacketType lastMatchRequestType;
-    private String lastPlayerName;
-    private final ExecutorService service = Executors.newSingleThreadExecutor(); // Dùng để chạy luồng lắng nghe
+    private final ExecutorService service = Executors.newSingleThreadExecutor();
     private static final String HOST = "localhost"; // IP Server
     private static final int PORT = 8080;          // Port Server
 
-    // 3. Thuộc tính Trạng thái Game (Dùng JavaFX Properties)
-    // Các Controller sẽ "lắng nghe" các thuộc tính này
+    // 3. Thuộc tính Trạng thái Game (JavaFX Properties)
     private final ObjectProperty<GameState> gameState = new SimpleObjectProperty<>();
     private final StringProperty statusMessage = new SimpleStringProperty();
-    private final BooleanProperty isMyTurn = new SimpleBooleanProperty(false);
     private final BooleanProperty isGameOver = new SimpleBooleanProperty(false);
+    private final StringProperty playerNameProperty = new SimpleStringProperty(this.playerName);
+
+    // THUỘC TÍNH MỚI CHO CÁC PHA ĐẶC BIỆT
+    private final ObjectProperty<List<ItemType>> itemChoices = new SimpleObjectProperty<>();
+    private final ObjectProperty<List<Boolean>> shellPreview = new SimpleObjectProperty<>();
+    private final ObjectProperty<Map<String, Boolean>> shotAnimation = new SimpleObjectProperty<>();
 
     // Constructor private
     private ServerConnection() {}
@@ -57,39 +65,35 @@ public class ServerConnection {
     // Kết nối đến Server và bắt đầu luồng lắng nghe.
     public void connect() throws IOException {
         if (socket != null && socket.isConnected()) {
-            return; // Đã kết nối
+            return;
         }
         socket = new Socket(HOST, PORT);
         outStream = new ObjectOutputStream(socket.getOutputStream());
+        outStream.flush();
         inStream = new ObjectInputStream(socket.getInputStream());
         isRunning = true;
-        // Bắt đầu chạy luồng lắng nghe
         startListenerThread();
     }
+
     public void disconnect() {
         try {
-            isRunning = false; // Dừng luồng lắng nghe (nếu đang chạy)
-            if (socket != null && !socket.isClosed()) {
-                socket.close();
-            }
+            isRunning = false;
+            if (socket != null && !socket.isClosed()) socket.close();
             if (inStream != null) inStream.close();
             if (outStream != null) outStream.close();
-            service.shutdownNow(); // Tắt luồng lắng nghe
+            service.shutdownNow();
         } catch (IOException e) {
             e.printStackTrace();
         }
-        instance = null; // Hủy singleton để lần sau tạo cái mới
+        instance = null; // Hủy singleton
     }
 
     // Bắt đầu luồng ngầm để lắng nghe gói tin từ Server
     private void startListenerThread() {
-        // Tạo một Task (công việc) chạy ngầm
         Runnable listenerTask = () -> {
             try {
                 while (isRunning && socket.isConnected()) {
                     Packet packetIn = (Packet) inStream.readObject();
-
-                    // Xử lý gói tin trên luồng JavaFX để cập nhật UI
                     Platform.runLater(() -> handlePacket(packetIn));
                 }
             } catch (IOException | ClassNotFoundException e) {
@@ -98,7 +102,6 @@ public class ServerConnection {
                 }
             }
         };
-        // Chạy công việc đó
         service.submit(listenerTask);
     }
 
@@ -109,24 +112,50 @@ public class ServerConnection {
                 case WAITING_FOR_PLAYER:
                     statusMessage.set("Đang tìm đối thủ...");
                     break;
+
                 case MATCH_FOUND:
-                    statusMessage.set("Đã tìm thấy trận! Đang vào phòng...");
-                    ClientApp.loadScene("views/GameRoom.fxml"); // Chuyển cảnh
+                    statusMessage.set("Đã tìm thấy trận! Đang tải...");
+                    ClientApp.loadScene("views/GameRoom.fxml");
                     break;
+
+                // --- XỬ LÝ CÁC PACKET MỚI ---
+                case SERVER_PRESENT_ITEM_CHOICES:
+                    // Thêm annotation và biến tạm để code "sạch" hơn
+                    @SuppressWarnings("unchecked")
+                    List<ItemType> choices = (List<ItemType>) packet.getPayload();
+                    itemChoices.set(choices);
+                    break;
+
+                case SERVER_SHOWS_SHELLS:
+                    @SuppressWarnings("unchecked")
+                    List<Boolean> shells = (List<Boolean>) packet.getPayload();
+                    shellPreview.set(shells);
+                    break;
+
+                case SHOT_FIRED_ANIMATION:
+                    @SuppressWarnings("unchecked")
+                    Map<String, Boolean> shotData = (Map<String, Boolean>) packet.getPayload();
+                    shotAnimation.set(shotData);
+                    break;
+
+                // --- PACKET CẬP NHẬT CHÍNH ---
                 case GAME_UPDATE:
                     GameState state = (GameState) packet.getPayload();
                     gameState.set(state); // Cập nhật GameState
                     statusMessage.set(state.getMessage());
-                    isMyTurn.set(state.isMyTurn());
+                    isGameOver.set(state.isGameOver());
                     break;
+
                 case GAME_OVER:
                     isGameOver.set(true);
                     break;
+
+                case REQUEST_LEAVE_PVP: // Server ép ta rời phòng
+                    ClientApp.loadScene("views/MainMenu.fxml");
+                    break;
+
                 case ERROR:
                     statusMessage.set("Lỗi từ Server: " + packet.getPayload());
-                    break;
-                case REQUEST_LEAVE_PVP: // Server ép rời phòng
-                    ClientApp.loadScene("views/MainMenu.fxml"); // Quay về Menu
                     break;
             }
         } catch (Exception e) {
@@ -135,26 +164,43 @@ public class ServerConnection {
         }
     }
 
-
     // Gửi một gói tin (Packet) đến Server
-    public void sendPacket(Packet packet) {
+    private void sendPacket(Packet packet) {
         try {
             if (outStream != null) {
                 outStream.writeObject(packet);
                 outStream.flush();
-                outStream.reset(); // Rất quan trọng!
+                outStream.reset();
             }
         } catch (IOException e) {
             statusMessage.set("Lỗi gửi gói tin: " + e.getMessage());
         }
     }
 
-    // Các phương thức tiện ích cho Controller
+    // ==========================================================
+    // CÁC HÀM GỬI TIN MỚI (CHO CONTROLLER GỌI)
+    // ==========================================================
+
+    public void sendItemPicks(List<ItemType> pickedItems) {
+        ArrayList<ItemType> serializablePicks = new ArrayList<>(pickedItems);
+        sendPacket(new Packet(PacketType.CLIENT_PICKS_ITEMS, serializablePicks));
+    }
+
+    public void sendGrabGun() {
+        sendPacket(new Packet(PacketType.CLIENT_GRABS_GUN, null));
+    }
+
+    public void sendUseItem(ItemType item) {
+        sendPacket(new Packet(PacketType.CLIENT_USES_ITEM, item));
+    }
+
+    public void sendPlayerAction(UserAction action) {
+        sendPacket(new Packet(PacketType.PLAYER_ACTION, action));
+    }
     public void requestPveMatch() {
         this.lastMatchRequestType = PacketType.REQUEST_MATCH_PVE;
         sendPacket(new Packet(PacketType.REQUEST_MATCH_PVE, this.playerName));
     }
-
     public void requestPvpMatch() {
         this.lastMatchRequestType = PacketType.REQUEST_MATCH_PVP;
         sendPacket(new Packet(PacketType.REQUEST_MATCH_PVP, this.playerName));
@@ -163,24 +209,11 @@ public class ServerConnection {
     // Gửi yêu cầu cho một trận đấu mới mà không cần quay về Main Menu
     public void requestNewMatch() {
         if (lastMatchRequestType != null) {
-            // Reset trạng thái game over của client
             isGameOver.set(false);
-
-            // Gửi lại gói tin yêu cầu tìm trận (với tên cũ và chế độ cũ)
             sendPacket(new Packet(lastMatchRequestType, this.lastPlayerName));
         } else {
-            // Trường hợp dự phòng: Nếu không rõ chế độ cũ, quay về Menu
-            try {
-                ClientApp.loadScene("views/MainMenu.fxml");
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
+            try { ClientApp.loadScene("views/MainMenu.fxml"); } catch (IOException e) { e.printStackTrace(); }
         }
-    }
-
-    public void sendPlayerAction(UserAction action) {
-        isMyTurn.set(false); // Tắt nút bấm ngay lập tức (tránh spam)
-        sendPacket(new Packet(PacketType.PLAYER_ACTION, action));
     }
 
     public void sendRematchVote() {
@@ -195,10 +228,14 @@ public class ServerConnection {
     public void setPlayerName(String name) {
         this.playerName = name;
         this.lastPlayerName = name;
+        this.playerNameProperty.set(name);
     }
     // Getters cho các Properties (Để UI bind vào)
     public ObjectProperty<GameState> gameStateProperty() { return gameState; }
     public StringProperty statusMessageProperty() { return statusMessage; }
-    public BooleanProperty isMyTurnProperty() { return isMyTurn; }
     public BooleanProperty isGameOverProperty() { return isGameOver; }
+    public ObjectProperty<List<ItemType>> itemChoicesProperty() { return itemChoices; }
+    public ObjectProperty<List<Boolean>> shellPreviewProperty() { return shellPreview; }
+    public ObjectProperty<Map<String, Boolean>> shotAnimationProperty() { return shotAnimation; }
+    public StringProperty playerNameProperty() { return playerNameProperty; }
 }
