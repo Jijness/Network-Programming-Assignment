@@ -1,84 +1,176 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import java.lang.String?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Rectangle?>
 
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="buckshot.client.controllers.GameRoomController" prefHeight="500.0" prefWidth="800.0" style="-fx-background-color: #2B2B2B; -fx-text-fill: white;">
-    <padding>
-        <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
-    </padding>
+<AnchorPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="buckshot.client.controllers.GameRoomController">
+    <children>
+        <GridPane fx:id="mainPane" alignment="CENTER" style="-fx-background-color: #333333;"
+                  minWidth="1000" minHeight="600" prefWidth="1000" prefHeight="600" maxWidth="1000" maxHeight="600"
+                  AnchorPane.topAnchor="0.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
 
-    <top>
-        <GridPane hgap="10" vgap="10">
+            <stylesheets>
+                <String fx:value="/buckshot/client/assets/style/style.css"/>
+            </stylesheets>
+
             <columnConstraints>
-                <ColumnConstraints halignment="LEFT" hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
-                <ColumnConstraints halignment="RIGHT" hgrow="SOMETIMES" minWidth="10.0" prefWidth="100.0" />
+                <ColumnConstraints hgrow="SOMETIMES" prefWidth="300.0"/>
+                <ColumnConstraints hgrow="SOMETIMES" prefWidth="400.0"/>
+                <ColumnConstraints hgrow="SOMETIMES" prefWidth="300.0"/>
             </columnConstraints>
             <rowConstraints>
-                <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
+                <RowConstraints vgrow="SOMETIMES" prefHeight="150.0"/>
+                <RowConstraints vgrow="SOMETIMES" prefHeight="200.0"/>
+                <RowConstraints vgrow="SOMETIMES" prefHeight="150.0"/>
             </rowConstraints>
             <children>
-                <Label fx:id="playerHealthLabel" text="Máu của bạn: 4" textFill="white">
-                    <font><Font name="System Bold" size="18.0" /></font>
-                </Label>
 
-                <VBox alignment="CENTER_RIGHT" spacing="5.0" GridPane.columnIndex="1">
-                    <children>
-                        <Label fx:id="opponentNameLabel" text="Đối thủ: ?" textFill="white">
-                            <font><Font size="14.0" /></font>
-                        </Label>
-                        <Label fx:id="opponentHealthLabel" text="Máu đối thủ: 4" textFill="white">
-                            <font><Font name="System Bold" size="18.0" /></font>
-                        </Label>
-                    </children>
+                <VBox alignment="CENTER" spacing="10.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                    <Label fx:id="playerNameLabel" text="Player 1" textFill="white" styleClass="label-name"/>
+                    <HBox fx:id="playerHealthBox" alignment="CENTER" spacing="10.0"/>
+                    <Button fx:id="playerAvatarButton" onAction="#onPlayerAvatarClick" styleClass="transparent-button">
+                        <graphic>
+                            <StackPane>
+                                <ImageView fx:id="playerAvatar" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true">
+                                    <clip><Circle radius="40" centerX="40" centerY="40"/></clip>
+                                </ImageView>
+                                <Rectangle fx:id="playerDamageOverlay" width="80" height="80" fill="#FF000080" arcWidth="80" arcHeight="80" visible="false"/>
+                                <ImageView fx:id="playerShotEffect" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true" visible="false" />
+                            </StackPane>
+                        </graphic>
+                    </Button>
                 </VBox>
 
+                <StackPane alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                    <children>
+                        <VBox fx:id="spentShellsContainer" alignment="CENTER" spacing="10.0">
+                            <Label text="VỎ ĐẠN ĐÃ BẮN" textFill="#AAAAAA"/>
+                            <HBox fx:id="spentShellsBox" alignment="CENTER" prefHeight="40.0" spacing="8.0"/>
+                        </VBox>
+                        <VBox fx:id="endGameLobbyBox" alignment="CENTER" spacing="15.0" visible="false">
+                            <Label fx:id="winnerLabel" text="Player 1 Win" textFill="white" styleClass="label-title"/>
+                            <HBox fx:id="endGameButtonBox" alignment="CENTER" spacing="20.0">
+                                <Button fx:id="playAgainButton" onAction="#onPlayAgainClick" text="Chơi lại"/>
+                                <Button fx:id="backToMenuButton" onAction="#onBackToMenuClick" text="Quay lại Menu"/>
+                            </HBox>
+                        </VBox>
+                    </children>
+                </StackPane>
+
+                <VBox alignment="CENTER" spacing="10.0" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                    <Label fx:id="opponentNameLabel" text="Đối thủ" textFill="white" styleClass="label-name"/>
+                    <HBox fx:id="opponentHealthBox" alignment="CENTER" spacing="10.0"/>
+                    <Button fx:id="opponentAvatarButton" onAction="#onOpponentAvatarClick" styleClass="transparent-button">
+                        <graphic>
+                            <StackPane>
+                                <ImageView fx:id="opponentAvatar" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true">
+                                    <clip><Circle radius="40" centerX="40" centerY="40"/></clip>
+                                </ImageView>
+                                <Rectangle fx:id="opponentDamageOverlay" width="80" height="80" fill="#FF000080" arcWidth="80" arcHeight="80" visible="false"/>
+                                <ImageView fx:id="opponentShotEffect" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true" visible="false" />
+                            </StackPane>
+                        </graphic>
+                    </Button>
+                </VBox>
+
+                <VBox alignment="CENTER" spacing="10.0" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                    <ImageView fx:id="playerGunImage" fitHeight="100.0" pickOnBounds="true" preserveRatio="true" visible="false"/>
+                    <ImageView fx:id="playerHandcuffIcon" fitHeight="40.0" fitWidth="40.0" pickOnBounds="true" preserveRatio="true" visible="false"/>
+                </VBox>
+
+                <VBox fx:id="mainGunContainer" alignment="CENTER" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                    <Button fx:id="centerGunButton" onAction="#onCenterGunClick" styleClass="transparent-button">
+                        <graphic>
+                            <ImageView fx:id="mainGunImage" fitHeight="120.0" pickOnBounds="true" preserveRatio="true"/>
+                        </graphic>
+                    </Button>
+                </VBox>
+
+                <VBox alignment="CENTER" spacing="10.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                    <ImageView fx:id="opponentGunImage" fitHeight="100.0" pickOnBounds="true" preserveRatio="true" visible="false"/>
+                    <ImageView fx:id="opponentHandcuffIcon" fitHeight="40.0" fitWidth="40.0" pickOnBounds="true" preserveRatio="true" visible="false"/>
+                </VBox>
+
+                <StackPane GridPane.columnIndex="0" GridPane.rowIndex="2"
+                           GridPane.halignment="CENTER" prefWidth="280" prefHeight="120"
+                           style="-fx-border-color: #4A4A4A; -fx-border-width: 2;">
+                    <children>
+                        <GridPane fx:id="playerItemBox" alignment="CENTER" hgap="8.0" vgap="8.0">
+                            <columnConstraints>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                            </columnConstraints>
+                            <rowConstraints>
+                                <RowConstraints vgrow="SOMETIMES" valignment="CENTER" prefHeight="50"/>
+                                <RowConstraints vgrow="SOMETIMES" valignment="CENTER" prefHeight="50"/>
+                            </rowConstraints>
+                        </GridPane>
+                    </children>
+                </StackPane>
+                <VBox alignment="CENTER" spacing="10.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                    <children>
+                        <StackPane fx:id="dynamicContentPane" alignment="CENTER" prefHeight="150.0">
+                            <children>
+                                <VBox fx:id="itemChoiceBox" alignment="CENTER" spacing="15.0" visible="false">
+                                    <Label fx:id="itemChoiceLabel" text="Chọn 2 vật phẩm:" textFill="white" styleClass="label-message"/>
+                                    <!--                                    <HBox alignment="CENTER" spacing="10.0">-->
+                                    <!--                                        <Button fx:id="choiceBtn1" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
+                                    <!--                                        <Button fx:id="choiceBtn2" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
+                                    <!--                                        <Button fx:id="choiceBtn3" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
+                                    <!--                                        <Button fx:id="choiceBtn4" onAction="#onItemChoiceClick" prefHeight="60.0" prefWidth="60.0"/>-->
+                                    <!--                                    </HBox>-->
+                                    <HBox fx:id="itemChoiceContainer" alignment="CENTER" spacing="20.0" fillHeight="true"
+                                          maxWidth="Infinity" prefHeight="90">
+                                        <Button fx:id="choiceBtn1" onAction="#onItemChoiceClick" styleClass="item-slot" HBox.hgrow="ALWAYS"/>
+                                        <Button fx:id="choiceBtn2" onAction="#onItemChoiceClick" styleClass="item-slot" HBox.hgrow="ALWAYS"/>
+                                        <Button fx:id="choiceBtn3" onAction="#onItemChoiceClick" styleClass="item-slot" HBox.hgrow="ALWAYS"/>
+                                        <Button fx:id="choiceBtn4" onAction="#onItemChoiceClick" styleClass="item-slot" HBox.hgrow="ALWAYS"/>
+                                    </HBox>
+                                </VBox>
+                                <VBox fx:id="shellPreviewBox" alignment="CENTER" spacing="10.0" visible="false">
+                                    <Label text="Băng đạn:" textFill="white" styleClass="label-message"/>
+                                    <HBox fx:id="shellPreviewHBox" alignment="CENTER" spacing="8.0" prefHeight="40.0"/>
+                                </VBox>
+                                <VBox fx:id="defaultMessageBox" alignment="CENTER" spacing="5.0" visible="false">
+                                    <children>
+                                        <Label fx:id="messageLabel" text="Đang chờ..." textFill="white" styleClass="label-message"/>
+                                        <Label fx:id="knownShellLabel" text="" textFill="cyan" styleClass="label-small"/>
+                                    </children>
+                                </VBox>
+                            </children>
+                        </StackPane>
+                    </children>
+                    <padding><Insets bottom="10.0" top="10.0"/></padding>
+                </VBox>
+
+                <StackPane GridPane.columnIndex="2" GridPane.rowIndex="2"
+                           GridPane.halignment="CENTER" prefWidth="280" prefHeight="120"
+                           style="-fx-border-color: #4A4A4A; -fx-border-width: 2;">
+                    <children>
+                        <GridPane fx:id="opponentItemBox" alignment="CENTER" hgap="8.0" vgap="8.0">
+                            <columnConstraints>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                                <ColumnConstraints hgrow="SOMETIMES" halignment="CENTER" prefWidth="50"/>
+                            </columnConstraints>
+                            <rowConstraints>
+                                <RowConstraints vgrow="SOMETIMES" valignment="CENTER" prefHeight="50"/>
+                                <RowConstraints vgrow="SOMETIMES" valignment="CENTER" prefHeight="50"/>
+                            </rowConstraints>
+                        </GridPane>
+                    </children>
+                </StackPane>
             </children>
         </GridPane>
-    </top>
-
-    <center>
-        <GridPane alignment="CENTER" hgap="50" BorderPane.alignment="CENTER">
-            <columnConstraints>
-                <ColumnConstraints halignment="CENTER" hgrow="SOMETIMES" minWidth="10.0" />
-                <ColumnConstraints halignment="CENTER" hgrow="SOMETIMES" minWidth="10.0" />
-            </columnConstraints>
-            <rowConstraints>
-                <RowConstraints minHeight="10.0" prefHeight="200.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="10.0" prefHeight="100.0" vgrow="SOMETIMES" />
-            </rowConstraints>
-            <children>
-                <Label text="[Ảnh súng của bạn]" textFill="#c9c9c9" />
-                <Label text="[Ảnh súng của đối thủ]" textFill="#c9c9c9" GridPane.columnIndex="1" />
-            </children>
-        </GridPane>
-    </center>
-
-    <bottom>
-        <VBox alignment="CENTER" spacing="15.0">
-            <children>
-                <Label fx:id="messageLabel" text="Đang chờ..." textFill="white">
-                    <font><Font name="System Bold" size="24.0" /></font>
-                </Label>
-                <Label fx:id="shellCountLabel" text="Đạn thật: ? / Đạn giả: ?" textFill="#d3d3d3">
-                    <font><Font size="16.0" /></font>
-                </Label>
-                <HBox fx:id="actionBox" alignment="CENTER" spacing="20.0">
-                    <children>
-                        <Button fx:id="shootSelfButton" mnemonicParsing="false" onAction="#onShootSelfClick" prefHeight="50.0" prefWidth="150.0" text="Bắn mình" />
-                        <Button fx:id="shootOpponentButton" mnemonicParsing="false" onAction="#onShootOpponentClick" prefHeight="50.0" prefWidth="150.0" text="Bắn đối thủ" />
-                    </children>
-                </HBox>
-                <HBox fx:id="endGameButtonBox" alignment="CENTER" spacing="20.0" visible="false">
-                    <children>
-                        <Button fx:id="playAgainButton" mnemonicParsing="false" onAction="#onPlayAgainClick" prefHeight="50.0" prefWidth="150.0" text="Chơi lại" />
-                        <Button fx:id="backToMenuButton" mnemonicParsing="false" onAction="#onBackToMenuClick" prefHeight="50.0" prefWidth="150.0" text="Quay lại Menu" />
-                    </children>
-                </HBox>
-            </children>
-        </VBox>
-    </bottom>
-</BorderPane>
+    </children>
+</AnchorPane>
