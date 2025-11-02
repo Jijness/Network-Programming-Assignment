@@ -104,3 +104,9 @@
     -fx-border-color: white;
     -fx-background-color: #55555555;
 }
+
+.root {
+    -fx-background-image: url("/buckshot/client/assets/images/hinhnenmenu.png");
+    -fx-background-size: cover;
+    -fx-background-position: center;
+}
