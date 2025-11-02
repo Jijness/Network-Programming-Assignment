@@ -1,8 +1,8 @@
-# BÀI TẬP LỚN: LẬP TRÌNH MẠNG  
+# BÀI TẬP LỚN: LẬP TRÌNH MẠNG
 
-## [GAME BUCKSHOT ROULETTE]
+## Game Buckshot Roulette
 
-> 📘 *Mẫu README này là khung hướng dẫn. Sinh viên chỉ cần điền thông tin của nhóm và nội dung dự án theo từng mục.*
+> 📘 *Game chiến thuật may rủi multiplayer dựa trên trò chơi Buckshot Roulette, được triển khai với kiến trúc Client-Server sử dụng TCP Socket*
 
 ---
 
@@ -15,87 +15,101 @@
 | 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn906@stu.ptit.edu.vn | ... |
 
 **Tên nhóm:** Nhóm 03 – Lập trình mạng  
-**Chủ đề đã đăng ký:** (RUDP) - *Tuy nhiên, do thời gian, nhóm đã triển khai dự án game sử dụng TCP Socket để đảm bảo tính ổn định.*
+**Chủ đề đã đăng ký:** Game Server - TCP Socket Communication
 
 ---
 
 ## 🧠 MÔ TẢ HỆ THỐNG
 
-Hệ thống mô phỏng game "Buckshot Roulette" dưới dạng một ứng dụng mạng Client-Server, cho phép người chơi tham gia các ván đấu qua mạng.
+> Game Buckshot Roulette là một game multiplayer chiến thuật dựa trên trò chơi Russian Roulette với súng shotgun. Người chơi sẽ cạnh tranh với nhau hoặc với Bot AI trong một ván đấu đầy tính thử thách và may rủi.
 
-* **Server:** Là một ứng dụng Java console (headless), sử dụng `java.net.ServerSocket` để lắng nghe kết nối TCP. Server quản lý toàn bộ logic game (nạp đạn, xử lý lượt, tính máu), quản lý phòng chơi và ghép cặp (matchmaking).
-* **Client:** Là một ứng dụng Desktop (GUI) sử dụng **JavaFX**. Client kết nối đến Server qua `java.net.Socket`, gửi yêu cầu (tìm trận, hành động) và nhận cập nhật trạng thái (GameState) để hiển thị lên giao diện.
-* **Giao thức:** Hệ thống sử dụng giao thức TCP. Dữ liệu được truyền tải bằng cách tuần tự hóa (serialize) các đối tượng Java (POJO) thông qua `ObjectOutputStream` và `ObjectInputStream`. Đối tượng `Packet` (chung) được sử dụng để đóng gói mọi giao tiếp.
+**Tổng quan:**
+> Hệ thống bao gồm **Client** (JavaFX Desktop Application) và **Server** (Game Server) giao tiếp qua **TCP Socket** với protocol custom.  
+> Server quản lý game logic, matchmaking, và broadcast trạng thái game đến tất cả clients.  
+> Client cung cấp giao diện đồ họa trực quan với JavaFX và animation.
 
 **Cấu trúc logic tổng quát:**
 ```
-Client (JavaFX) <-- (TCP Socket / ObjectStream) --> Server (Java)
+Client (JavaFX)  <--TCP Socket-->  Server (Game Logic)  <--Common Protocol-->
 ```
-**Các tính năng chính:**
-1.  **Chơi với máy (PvE):** Client gửi yêu cầu, Server tạo `GameRoom` giữa `ClientHandler` và `BotPlayer`.
-2.  **Chơi với người (PvP):** Client gửi yêu cầu, Server `Matchmaker` đưa vào hàng đợi. Khi đủ 2 người, Server tạo `GameRoom` giữa 2 `ClientHandler`.
-3.  **Hệ thống "Chơi lại" (Rematch):**
-    * **PvE:** Chơi lại ngay lập tức.
-    * **PvP:** Sử dụng hệ thống Vote "Chơi lại (1/2)". Khi đủ 2 vote, `GameRoom` được reset và bắt đầu ván mới.
-    * **Quay lại Menu:** Client chủ động ngắt kết nối (PvE) hoặc gửi yêu cầu rời phòng (PvP).
 
 **Sơ đồ hệ thống:**
 
-![System Diagram](./statics/Client-Server Diagram.drawio.png)
+![System Diagram](./statics/diagram.png)
 
 ---
 
 ## ⚙️ CÔNG NGHỆ SỬ DỤNG
 
-> Liệt kê công nghệ, framework, thư viện chính mà nhóm sử dụng.
-
-| Thành phần | Công nghệ | Ghi chú |
-|------------|-----------|---------|
-| Ngôn ngữ | **Java 17+** (Sử dụng JDK 23 trong project test) | Ngôn ngữ chính cho cả Client & Server. |
-| Server | **Java Sockets** (`ServerSocket`, `Socket`) | Xử lý kết nối TCP, đa luồng (multi-threading). |
-| Client | **JavaFX** (OpenJFX) | Xây dựng giao diện người dùng (GUI). |
-| Giao thức | **TCP/IP** (với `ObjectStream`) | Giao thức tầng vận tải, tuần tự hóa đối tượng `Packet` để giao tiếp. |
-| Build Tool | **Apache Maven** | Quản lý thư viện và build dự án (dạng Multi-module). |
+| Thành phần | Công nghệ | Version | Ghi chú |
+|------------|-----------|---------|---------|
+| **Server** | Java 23 | 23 | Game Server, State Machine |
+| **Client** | Java 23 + JavaFX | 22.0.1 | Desktop Application |
+| **Common** | Java 23 | 23 | Shared Protocol & Models |
+| **Build Tool** | Maven | 3.x | Dependency Management |
+| **Giao thức** | TCP Socket + Object Serialization | - | Custom Protocol |
 
 ---
 
 ## 🚀 HƯỚNG DẪN CHẠY DỰ ÁN
 
-### 1. Yêu cầu
-* Cài đặt **Java JDK 17** (hoặc cao hơn).
-* Cài đặt **Apache Maven**.
-* Một IDE Java (khuyến nghị IntelliJ IDEA).
+### Yêu cầu hệ thống
+
+- **Java 23** hoặc cao hơn
+- **Maven 3.6+**
+- **IDE Java** (khuyến nghị IntelliJ IDEA)
 
 ### 1. Clone repository
+
 ```bash
-git clone <repository-url>
-cd assignment-network-project
+git clone https://github.com/jnp2018/mid-project-258881906.git
+cd assignment-network-project-258881906
 ```
 
-### 2. Chạy server
+### 2. Build module common
+
 ```bash
-cd source/server
-# Các lệnh để khởi động server
+cd source/common
+mvn clean install
 ```
 
-### 3. Chạy client
+
+### 3. Chạy server
+
+**Terminal 1:**
+```bash
+- Import project như Maven project
+- Run file `ServerApp.java`
+```
+
+**Server khởi động tại:** `localhost:8080`
+
+### 4. Chạy client (mở nhiều cửa sổ để test PvP)
+
+**Terminal 2:**
 ```bash
 cd source/client
-# Các lệnh để khởi động client
+mvn javafx:run
 ```
 
-### 4. Kiểm thử nhanh
-```bash
-# Các lệnh test
-```
+
+**Lặp lại Terminal 2** để mở nhiều clients cho PvP.
+
+### 5. Kiểm thử nhanh
+
+1. **PvE Test**: Mở 1 client → chọn "Play vs Bot"
+2. **PvP Test**: Mở 2 clients → cả 2 chọn "Find Match"
+3. Kiểm tra console server xem log kết nối
 
 ---
 
 ## 🔗 GIAO TIẾP (GIAO THỨC SỬ DỤNG)
 
-Hệ thống không dùng HTTP. Giao tiếp được thực hiện qua 1 kết nối TCP duy nhất bằng cách gửi đối tượng Packet đã được tuần tự hóa.
+### Giao thức: TCP Socket + Object Serialization
 
-Cấu trúc Packet:
+Hệ thống sử dụng **custom protocol** dựa trên `Packet` class:
+
+**Cấu trúc Packet**:
 ```java
 public class Packet implements Serializable {
     private final PacketType type;      // Loại gói tin (Enum)
@@ -103,97 +117,208 @@ public class Packet implements Serializable {
 }
 ```
 
-| Endpoint | Protocol | Method | Input | Output |
-|----------|----------|--------|-------|--------|
-| `/health` | HTTP/1.1 | GET | — | `{"status": "ok"}` |
-| `/compute` | HTTP/1.1 | POST | `{"task":"sum","payload":[1,2,3]}` | `{"result":6}` |
+**Các loại Packet:**
+
+| Packet Type | Direction | Payload | Mô tả |
+|-------------|-----------|---------|-------|
+| `REQUEST_MATCH_PVP` | C→S | `String` (playerName) | Yêu cầu match PvP |
+| `REQUEST_MATCH_PVE` | C→S | `String` (playerName) | Yêu cầu match vs Bot |
+| `MATCH_FOUND` | S→C | `String` | Đã tìm thấy trận |
+| `WAITING_FOR_PLAYER` | S→C | `String` | Đang chờ đối thủ |
+| `SERVER_PRESENT_ITEM_CHOICES` | S→C | `List<ItemType>` | Gửi 4 item để chọn |
+| `SERVER_SHOWS_SHELLS` | S→C | `List<Boolean>` | Hiển thị danh sách đạn |
+| `GAME_UPDATE` | S→C | `GameState` | Cập nhật trạng thái game |
+| `SHOT_FIRED_ANIMATION` | S→C | `Boolean` | Trigger animation |
+| `CLIENT_PICKS_ITEMS` | C→S | `List<ItemType>` | Gửi 2 item đã chọn |
+| `CLIENT_GRABS_GUN` | C→S | `null` | Thông báo lấy súng |
+| `CLIENT_USES_ITEM` | C→S | `ItemType` | Yêu cầu dùng item |
+| `PLAYER_ACTION` | C→S | `UserAction` | Hành động bắn |
+| `GAME_OVER` | S→C | `null` | Trận đấu kết thúc |
+| `ERROR` | S→C | `String` | Lỗi |
 
 
----
+## 🎮 LUẬT CHƠI
 
-## 🧩 CẤU TRÚC DỰ ÁN
-```
-assignment-network-project/
-├── README.md              # File README chính (này)
-├── INSTRUCTION.md         # Hướng dẫn của giảng viên (không đổi)
-├── statics/
-│   └── diagram.png        # Sơ đồ kiến trúc
-└── source/                <-- GỐC CỦA PROJECT MAVEN
-    ├── .gitignore
-    ├── common/            # (Module Maven 1) Code dùng chung
-    │   ├── pom.xml
-    │   └── src/main/java/
-    │       └── buckshot/common/
-    │           ├── models/
-    │           │   └── GameState.java
-    │           └── protocol/
-    │               ├── Packet.java
-    │               ├── PacketType.java
-    │               ├── UserAction.java
-    │               └── ItemType.java
-    ├── server/            # (Module Maven 2) Backend Server
-    │   ├── README.md        # README riêng của Server
-    │   ├── pom.xml
-    │   ├── Dockerfile
-    │   └── src/main/java/
-    │       └── buckshot/server/
-    │           ├── ServerApp.java
-    │           ├── game/
-    │           │   ├── IPlayer.java
-    │           │   ├── BotPlayer.java
-    │           │   ├── GameRoom.java
-    │           │   └── Matchmaker.java
-    │           └── network/
-    │               └── ClientHandler.java
-    └── client/            # (Module Maven 3) Frontend Client
-        ├── README.md        # README riêng của Client
-        ├── pom.xml
-        └── src/main/
-            ├── java/
-            │   └── buckshot/client/
-            │       ├── ClientApp.java
-            │       ├── controllers/
-            │       │   ├── MainMenuController.java
-            │       │   └── GameRoomController.java
-            │       └── network/
-            │           └── ServerConnection.java
-            └── resources/
-                ├── buckshot/client/
-                │   ├── views/
-                │   │   ├── MainMenu.fxml
-                │   │   └── GameRoom.fxml
-                │   └── assets/
-                │       ├── images/
-                │       └── style.css
-                └── (Các file resources khác)
-```
+### Khái niệm cơ bản
+
+- **Health**: Mỗi người chơi có 4 HP
+- **Shells**: 8 viên đạn (3 thật + 2 giả, shuffle ngẫu nhiên)
+- **Items**: 5 loại item đặc biệt
+- **Đích thắng**: Làm đối thủ hết HP trước
+
+### Game Phases
+
+1. **ITEM_SELECTION**: Chọn 2 item từ 4 item ngẫu nhiên
+2. **SHELL_VIEW**: Xem danh sách đạn (5 giây)
+3. **PLAYER_TURN**: Chờ dùng item hoặc cầm súng
+4. **AWAITING_SHOT**: Đã cầm súng, chờ bắn
+5. **GAME_OVER_LOBBY**: Kết thúc, chờ rematch
+
+### Items
+
+| Item | Effect |
+|------|--------|
+| 🪚 **Saw** | Tăng sát thương từ 1 → 2 |
+| 🍺 **Beer** | Bỏ qua lượt bắn hiện tại (xóa next shell) |
+| 🔗 **Handcuffs** | Khóa 1 lượt của đối thủ |
+| 🚬 **Cigarette** | Hồi +1 HP |
+| 🔍 **Magnifying Glass** | Xem next shell (thật/giả) |
+
+### Shooting Rules
+
+- **Bắn mình trúng đạn thật**: Mất HP → Mất lượt
+- **Bắn mình trúng đạn giả**: Không sao → Giữ lượt
+- **Bắn đối thủ trúng đạn thật**: Đối thủ mất HP → Thêm lượt
+- **Bắn đối thủ trúng đạn giả**: Không sao → Mất lượt
+
 ---
 
 ## 📊 KẾT QUẢ THỰC NGHIỆM
 
-> Đưa ảnh chụp kết quả hoặc mô tả log chạy thử.
+### Screenshot Demo
 
-![Demo Result](./statics/result.png)
+![Demo Result 1](./statics/result1.png)
+![Demo Result 2](./statics/result2.png)
+![Demo Result 3](./statics/result3.png)
+![Demo Result 4](./statics/result4.png)
+![Demo Result 5](./statics/result5.png)
+![Demo Result 6](./statics/result6.png)
+---
+
+## 🧩 CẤU TRÚC DỰ ÁN
+
+```
+assignment-network-project/
+├── README.md                    # Tài liệu này
+├── INSTRUCTION.md               # Hướng dẫn của giảng viên
+├── statics/                     # Hình ảnh, diagram
+│   ├── diagram.png
+│   ├── logo.png
+│   └── result.png
+└── source/                      # Mã nguồn chính
+    ├── .gitignore
+    ├── pom.xml                  # Root POM (multi-module)
+    │
+    ├── common/                  # Module Common
+    │   ├── README.md
+    │   ├── pom.xml
+    │   └── src/main/java/buckshot/common/
+    │       ├── models/
+    │       │   └── GameState.java
+    │       └── protocol/
+    │           ├── Packet.java
+    │           ├── PacketType.java
+    │           ├── GamePhase.java
+    │           ├── ItemType.java
+    │           ├── UserAction.java
+    │           └── GunLocation.java
+    │
+    ├── server/                  # Module Server
+    │   ├── README.md
+    │   ├── pom.xml
+    │   └── src/main/java/buckshot/server/
+    │       ├── ServerApp.java
+    │       ├── network/
+    │       │   └── ClientHandler.java
+    │       └── game/
+    │           ├── IPlayer.java
+    │           ├── BotPlayer.java
+    │           ├── GameRoom.java
+    │           └── Matchmaker.java
+    │
+    └── client/                  # Module Client
+        ├── README.md
+        ├── pom.xml
+        └── src/
+            ├── main/java/buckshot/client/
+            │   ├── ClientApp.java
+            │   ├── controllers/
+            │   │   ├── MainMenuController.java
+            │   │   └── GameRoomController.java
+            │   └── network/
+            │       └── ServerConnection.java
+            └── main/resources/buckshot/client/
+                ├── views/
+                │   ├── MainMenu.fxml
+                │   └── GameRoom.fxml
+                └── assets/
+                    ├── images/  (18 file PNG/GIF)
+                    └── style/
+                        └── style.css
+```
+
 ---
 
 ## 🧩 HƯỚNG PHÁT TRIỂN THÊM
 
-> Nêu ý tưởng mở rộng hoặc cải tiến hệ thống.
+### Tính năng ngắn hạn
 
-- [ ] Hoàn thiện Vật phẩm: Triển khai logic cho các vật phẩm (Cưa, Bia, Còng, Thuốc lá, Kính lúp).
-- [ ] Tích hợp Database: Thay thế logic xử lý tên "chay" bằng một CSDL (MySQL/PostgreSQL) để quản lý tài khoản, mật khẩu và điểm số (elo/wins/losses).
-- [ ] Logic PvP Nâng cao: Thêm cơ chế đếm ngược (countdown) 10s khi 1 người chơi rời phòng.
-- [ ] Giao diện & Trải nghiệm: Bổ sung hình ảnh (súng, item), âm thanh (bắn, nạp đạn, nhạc nền) và hiệu ứng để tăng trải nghiệm người dùng.
+- [ ] Cải thiện Bot AI (sử dụng item thông minh hơn)
+- [ ] Thêm settings menu (volume, theme, hotkeys)
+- [ ] Spectator mode cho PvP matches
+
+### Tính năng dài hạn
+
+- [ ] Thêm database (Redis/SQLite) để lưu high scores
+- [ ] Tournament/League system
+- [ ] Replay system và History log
+- [ ] Login/Authentication với leaderboard
+- [ ] Mobile app hoặc web client
+- [ ] Anti-cheat và rate limiting
+
+### Tối ưu hóa
+
+- [ ] Load balancing cho multiple servers
+- [ ] WebSocket thay vì TCP (cho web client)
+- [ ] Caching và batching packets
+- [ ] Protocol compression
 
 ---
 
 ## 📝 GHI CHÚ
 
-- Repo tuân thủ đúng cấu trúc đã hướng dẫn trong `INSTRUCTION.md`.
-- Đảm bảo test kỹ trước khi submit.
+### Cấu trúc dự án
+
+- Repo tuân thủ đúng cấu trúc đã hướng dẫn trong `INSTRUCTION.md`
+- Mỗi module có `README.md` riêng với hướng dẫn chi tiết
+- Maven multi-module project để quản lý dependencies
+
+### Yêu cầu quan trọng
+
+- **Đảm bảo module `common` được build trước** (hoặc dùng `mvn clean install` từ root)
+- **Server phải chạy trước client** (kết nối `localhost:8080`)
+- Version common phải match giữa server và client (`1.0-SNAPSHOT`)
+- JavaFX cần runtime libraries (auto-bundled trong JAR)
+
+### Testing
+
+- Đã test với 2+ clients đồng thời
+- PvP và PvE đều hoạt động ổn định
+- Disconnect handling và cleanup hoạt động đúng
+- Game logic chính xác theo luật chơi
 
 ---
 
 ## 📚 TÀI LIỆU THAM KHẢO
 
-> (Nếu có) Liệt kê các tài liệu, API docs, hoặc nguồn tham khảo đã sử dụng.
+### Game Design
+
+- [Buckshot Roulette Wiki](https://en.wikipedia.org/wiki/Buckshot_Roulette)
+- [Original Game Demo](https://dudumi.itch.io/buckshot-roulette)
+
+### Technical
+
+- [Java Socket Programming](https://docs.oracle.com/javase/tutorial/networking/sockets/)
+- [JavaFX Documentation](https://openjfx.io/)
+- [Maven Multi-Module Projects](https://maven.apache.org/guides/mini/guide-multiple-modules.html)
+- [State Machine Pattern](https://en.wikipedia.org/wiki/Finite-state_machine)
+- [Java Concurrency](https://docs.oracle.com/javase/tutorial/essential/concurrency/)
+
+### Learning Resources
+
+- [TCP/IP Networking](https://www.geeksforgeeks.org/tcp-server-client-implementation-in-c/)
+- [Object Serialization in Java](https://docs.oracle.com/javase/8/docs/technotes/guides/serialization/)
+- [Game Server Architecture](https://www.gamedeveloper.com/programming/game-server-architecture-patterns)
+
+---
+
