@@ -22,6 +22,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.MediaPlayer;
+import javafx.scene.media.Media;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
@@ -61,8 +63,8 @@ public class GameRoomController implements Initializable {
     private final Image gunImage = new Image("/buckshot/client/assets/images/gun.png");
     private final Image sawedGunImage = new Image("/buckshot/client/assets/images/sawed_gun.png");
     private final Image handcuffImage = new Image("/buckshot/client/assets/images/handcuff.png");
-    private final Image selfAvatarImage = new Image("/buckshot/client/assets/images/avatar.gif");
-    private final Image opponentAvatarImage = new Image("/buckshot/client/assets/images/opponent.png");
+    private final Image selfAvatarImage = new Image("/buckshot/client/assets/images/self.jpg");
+    private final Image opponentAvatarImage = new Image("/buckshot/client/assets/images/opponent.jpg");
     private final Image dealerAvatarImage = new Image("/buckshot/client/assets/images/dealer.png");
     private final Image fireGunImage = new Image("/buckshot/client/assets/images/gun_fire.png");
     private final Image smokeGunImage = new Image("/buckshot/client/assets/images/gun_smoke.png");
@@ -73,6 +75,11 @@ public class GameRoomController implements Initializable {
 
     // Map cache ảnh cho các vật phẩm (Item)
     private final Map<ItemType, Image> itemImages = new HashMap<>();
+
+    private MediaPlayer gunshotLivePlayer;
+    private MediaPlayer gunshotBlankPlayer;
+    private final Map<ItemType, MediaPlayer> itemSoundPlayers = new HashMap<>();
+    private String lastItemMessage = null; // Để theo dõi âm thanh item
 
     // === Quản lý Animations ===
     private FadeTransition playerPulse;
@@ -158,6 +165,7 @@ public class GameRoomController implements Initializable {
         this.itemChoiceButtons = List.of(choiceBtn1, choiceBtn2, choiceBtn3, choiceBtn4);
 
         loadItemImages();
+        loadSounds();
 
         // Gán các ảnh cố định ban đầu
         mainGunImage.setImage(gunImage);
@@ -225,6 +233,39 @@ public class GameRoomController implements Initializable {
         itemImages.put(ItemType.MAGNIFYING_GLASS, new Image("/buckshot/client/assets/images/magnifying_glass.png"));
     }
 
+    private void loadSounds() {
+        try {
+            // 1. Âm thanh bắn (Tải Media và tạo Player)
+            Media liveSound = new Media(getClass().getResource("/buckshot/client/assets/sounds/gunshot_live.mp3").toExternalForm());
+            gunshotLivePlayer = new MediaPlayer(liveSound);
+            gunshotLivePlayer.setVolume(0.2); // Đặt âm lượng 20% một lần duy nhất
+
+            Media blankSound = new Media(getClass().getResource("/buckshot/client/assets/sounds/gunshot_blank.mp3").toExternalForm());
+            gunshotBlankPlayer = new MediaPlayer(blankSound);
+            gunshotBlankPlayer.setVolume(1.0); // Âm lượng 100%
+
+            // 2. Âm thanh vật phẩm (Tải Media và tạo Player)
+            Media beer = new Media(getClass().getResource("/buckshot/client/assets/sounds/use_beer.mp3").toExternalForm());
+            itemSoundPlayers.put(ItemType.BEER, new MediaPlayer(beer));
+
+            Media cig = new Media(getClass().getResource("/buckshot/client/assets/sounds/use_cigarettes.mp3").toExternalForm());
+            itemSoundPlayers.put(ItemType.CIGARETTE, new MediaPlayer(cig));
+
+            Media cuffs = new Media(getClass().getResource("/buckshot/client/assets/sounds/use_handcuffs.mp3").toExternalForm());
+            itemSoundPlayers.put(ItemType.HANDCUFFS, new MediaPlayer(cuffs));
+
+            Media saw = new Media(getClass().getResource("/buckshot/client/assets/sounds/use_handsaw.mp3").toExternalForm());
+            itemSoundPlayers.put(ItemType.SAW, new MediaPlayer(saw));
+
+            Media glass = new Media(getClass().getResource("/buckshot/client/assets/sounds/use_magnifier.mp3").toExternalForm());
+            itemSoundPlayers.put(ItemType.MAGNIFYING_GLASS, new MediaPlayer(glass));
+
+        } catch (Exception e) {
+            System.err.println("Lỗi nghiêm trọng: Không thể tải file âm thanh. Kiểm tra lại đường dẫn và tên file.");
+            e.printStackTrace(); // In ra lỗi chi tiết
+        }
+    }
+
     //=========================================================================
     //== HÀM CẬP NHẬT UI TRUNG TÂM (MASTER UPDATE) ==
     //=========================================================================
@@ -246,6 +287,29 @@ public class GameRoomController implements Initializable {
         }
         myLastHealth = state.getMyHealth();
         opponentLastHealth = state.getOpponentHealth();
+
+        String newItemMessage = state.getItemUserMessage();
+        // 1. Chỉ kiểm tra xem tin nhắn có tồn tại không (KHÔNG so sánh với lastItemMessage)
+        if (newItemMessage != null && !newItemMessage.isEmpty()) {
+
+            // 2. Phân tích tin nhắn để tìm ItemType
+            if (newItemMessage.contains(ItemType.SAW.name())) {
+                playSound(itemSoundPlayers.get(ItemType.SAW));
+            } else if (newItemMessage.contains(ItemType.BEER.name())) {
+                playSound(itemSoundPlayers.get(ItemType.BEER));
+            } else if (newItemMessage.contains(ItemType.CIGARETTE.name())) {
+                playSound(itemSoundPlayers.get(ItemType.CIGARETTE));
+            } else if (newItemMessage.contains(ItemType.HANDCUFFS.name())) {
+                playSound(itemSoundPlayers.get(ItemType.HANDCUFFS));
+            } else if (newItemMessage.contains(ItemType.MAGNIFYING_GLASS.name())) {
+                playSound(itemSoundPlayers.get(ItemType.MAGNIFYING_GLASS));
+            }
+
+            // 3. Quan trọng: "Tiêu thụ" tin nhắn ngay lập tức
+            // Bằng cách này, server phải gửi một tin nhắn "sạch" (null)
+            // trước khi tin nhắn "Dùng BEER" tiếp theo có thể kích hoạt âm thanh.
+            this.currentState.setItemUserMessage(null);
+        }
 
         // Reset nút avatar
         playerAvatarButton.setDisable(true);
@@ -580,6 +644,11 @@ public class GameRoomController implements Initializable {
      * Không tự ý đặt lại ảnh súng hay di chuyển súng.
      */
     private void playShotAnimation(boolean isLive, GunLocation location, boolean isShotSelf) {
+        if (isLive) {
+            playSound(gunshotLivePlayer);
+        } else {
+            playSound(gunshotBlankPlayer);
+        }
         // 1. KHÓA UPDATE UI
         isPlayingShotAnimation = true;
         pendingState = null;
@@ -651,6 +720,7 @@ public class GameRoomController implements Initializable {
         this.opponentLastHealth = MAX_HEALTH;
         this.lastKnownShell = null;
         this.selectedItems.clear();
+        this.lastItemMessage = null;
 
         updateHealthUI(playerHealthBox, MAX_HEALTH);
         updateHealthUI(opponentHealthBox, MAX_HEALTH);
@@ -683,6 +753,18 @@ public class GameRoomController implements Initializable {
         winnerLabel.setText("");
         endGameLobbyBox.setVisible(false);
         spentShellsContainer.setVisible(true);
+    }
+
+    // Hàm playSound mới (dùng cho MediaPlayer đã tạo sẵn)
+    private void playSound(MediaPlayer player) {
+        if (player != null) {
+            try {
+                player.stop(); // Tua về đầu
+                player.play(); // Phát lại
+            } catch (Exception e) {
+                System.err.println("Lỗi phát âm thanh: " + e.getMessage());
+            }
+        }
     }
 
     //=========================================================================
@@ -765,6 +847,7 @@ public class GameRoomController implements Initializable {
     @FXML
     protected void onBackToMenuClick() {
         resetUIForNewGame();
+        connection.playLobbyMusic();
         try {
             if (isPvpGame) {
                 connection.sendLeaveRequest();

@@ -1,7 +1,0 @@
-buckshot\common\protocol\ItemType.class
-buckshot\common\protocol\UserAction.class
-buckshot\common\models\GameState.class
-buckshot\common\protocol\GunLocation.class
-buckshot\common\protocol\GamePhase.class
-buckshot\common\protocol\Packet.class
-buckshot\common\protocol\PacketType.class

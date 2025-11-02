@@ -20,7 +20,7 @@ public class MainMenuController {
     @FXML
     public void initialize() {
         this.connection = ServerConnection.getInstance();
-
+        connection.playLobbyMusic();
         // Liên kết (bind) nhãn trạng thái với thông điệp từ ServerConnection
         statusLabel.textProperty().bind(connection.statusMessageProperty());
     }

@@ -37,12 +37,12 @@
                     <HBox fx:id="playerHealthBox" alignment="CENTER" spacing="10.0"/>
                     <Button fx:id="playerAvatarButton" onAction="#onPlayerAvatarClick" styleClass="transparent-button">
                         <graphic>
-                            <StackPane>
+                            <StackPane alignment="CENTER">
                                 <ImageView fx:id="playerAvatar" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true">
                                     <clip><Circle radius="40" centerX="40" centerY="40"/></clip>
                                 </ImageView>
                                 <Rectangle fx:id="playerDamageOverlay" width="80" height="80" fill="#FF000080" arcWidth="80" arcHeight="80" visible="false"/>
-                                <ImageView fx:id="playerShotEffect" fitHeight="200.0" fitWidth="200.0" pickOnBounds="true" preserveRatio="true" visible="false" mouseTransparent="true"/>
+                                <ImageView fx:id="playerShotEffect" fitHeight="200.0" fitWidth="200.0" preserveRatio="true" visible="false" mouseTransparent="true" managed="false" translateX="-60" translateY="-20"/>
                             </StackPane>
                         </graphic>
                     </Button>
@@ -69,12 +69,12 @@
                     <HBox fx:id="opponentHealthBox" alignment="CENTER" spacing="10.0"/>
                     <Button fx:id="opponentAvatarButton" onAction="#onOpponentAvatarClick" styleClass="transparent-button">
                         <graphic>
-                            <StackPane>
+                            <StackPane alignment="CENTER">
                                 <ImageView fx:id="opponentAvatar" fitHeight="80.0" fitWidth="80.0" pickOnBounds="true" preserveRatio="true">
                                     <clip><Circle radius="40" centerX="40" centerY="40"/></clip>
                                 </ImageView>
                                 <Rectangle fx:id="opponentDamageOverlay" width="80" height="80" fill="#FF000080" arcWidth="80" arcHeight="80" visible="false"/>
-                                <ImageView fx:id="opponentShotEffect" fitHeight="200.0" fitWidth="200.0" pickOnBounds="true" preserveRatio="true" visible="false" mouseTransparent="true"/>
+                                <ImageView fx:id="opponentShotEffect" fitHeight="200.0" fitWidth="200.0" preserveRatio="true" visible="false" mouseTransparent="true" managed="false" translateX="-60" translateY="-20"/>
                             </StackPane>
                         </graphic>
                     </Button>

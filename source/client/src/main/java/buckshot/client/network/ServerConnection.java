@@ -8,6 +8,8 @@ import buckshot.common.protocol.PacketType;
 import buckshot.common.protocol.UserAction;
 import javafx.application.Platform;
 import javafx.beans.property.*;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
@@ -28,6 +30,9 @@ public class ServerConnection {
     private String playerName = "Player";
     private PacketType lastMatchRequestType;
     private String lastPlayerName;
+
+    private MediaPlayer lobbyMusicPlayer;
+    private MediaPlayer gameMusicPlayer;
 
     // 1. Triển khai Singleton
     private static ServerConnection instance;
@@ -60,7 +65,9 @@ public class ServerConnection {
     private final ObjectProperty<Map<String, Boolean>> shotAnimation = new SimpleObjectProperty<>();
 
     // Constructor private
-    private ServerConnection() {}
+    private ServerConnection() {
+        initializeAudio();
+    }
 
     // Kết nối đến Server và bắt đầu luồng lắng nghe.
     public void connect() throws IOException {
@@ -76,6 +83,7 @@ public class ServerConnection {
     }
 
     public void disconnect() {
+        stopAllMusic();
         try {
             isRunning = false;
             if (socket != null && !socket.isClosed()) socket.close();
@@ -114,6 +122,7 @@ public class ServerConnection {
                     break;
 
                 case MATCH_FOUND:
+                    playGameMusic();
                     statusMessage.set("Đã tìm thấy trận! Đang tải...");
                     ClientApp.loadScene("views/GameRoom.fxml");
                     break;
@@ -224,6 +233,48 @@ public class ServerConnection {
     public void sendLeaveRequest() {
         sendPacket(new Packet(PacketType.REQUEST_LEAVE_PVP, ""));
     }
+
+    private void initializeAudio() {
+        try {
+            // Nhạc chờ ở Main Menu (dùng file bạn cung cấp)
+            Media lobbyMusic = new Media(getClass().getResource("/buckshot/client/assets/sounds/blank-shell.mp3").toExternalForm());
+            lobbyMusicPlayer = new MediaPlayer(lobbyMusic);
+            lobbyMusicPlayer.setCycleCount(MediaPlayer.INDEFINITE); // Lặp lại vô hạn
+            lobbyMusicPlayer.setVolume(0.2); // Âm lượng nhỏ
+
+            // Nhạc nền trong phòng game
+            Media gameMusic = new Media(getClass().getResource("/buckshot/client/assets/sounds/Buckshot-roulette.mp3").toExternalForm());
+            gameMusicPlayer = new MediaPlayer(gameMusic);
+            gameMusicPlayer.setCycleCount(MediaPlayer.INDEFINITE);
+            gameMusicPlayer.setVolume(0.1);
+
+        } catch (Exception e) {
+            System.err.println("Lỗi nghiêm trọng: Không thể tải file nhạc nền. " + e.getMessage());
+        }
+    }
+    public void playLobbyMusic() {
+        if (gameMusicPlayer != null && gameMusicPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
+            gameMusicPlayer.stop();
+        }
+        if (lobbyMusicPlayer != null && lobbyMusicPlayer.getStatus() != MediaPlayer.Status.PLAYING) {
+            lobbyMusicPlayer.play();
+        }
+    }
+
+    public void playGameMusic() {
+        if (lobbyMusicPlayer != null && lobbyMusicPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
+            lobbyMusicPlayer.stop();
+        }
+        if (gameMusicPlayer != null && gameMusicPlayer.getStatus() != MediaPlayer.Status.PLAYING) {
+            gameMusicPlayer.play();
+        }
+    }
+
+    public void stopAllMusic() {
+        if (lobbyMusicPlayer != null) lobbyMusicPlayer.stop();
+        if (gameMusicPlayer != null) gameMusicPlayer.stop();
+    }
+
 
     // Setters
     public void setPlayerName(String name) {
