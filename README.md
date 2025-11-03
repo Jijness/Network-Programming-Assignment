@@ -144,7 +144,7 @@ public class Packet implements Serializable {
 ### Khái niệm cơ bản
 
 - **Health**: Mỗi người chơi có 4 HP
-- **Shells**: 2-8 viên đạn (3 thật + 2 giả, shuffle ngẫu nhiên)
+- **Shells**: 2-8 viên đạn (số đạn thật + số đạn giả, shuffle ngẫu nhiên)
 - **Items**: 5 loại item đặc biệt
 - **Đích thắng**: Làm đối thủ hết HP trước
 
@@ -168,10 +168,10 @@ public class Packet implements Serializable {
 
 ### Shooting Rules
 
-- **Bắn mình trúng đạn thật**: Mất HP → Mất lượt
-- **Bắn mình trúng đạn giả**: Không sao → Giữ lượt
-- **Bắn đối thủ trúng đạn thật**: Đối thủ mất HP → Thêm lượt
-- **Bắn đối thủ trúng đạn giả**: Không sao → Mất lượt
+- **Bắn mình trúng đạn thật**: Mất HP → Mất lượt của mình
+- **Bắn mình trúng đạn giả**: Không mất HP → Thêm lượt của mình
+- **Bắn đối thủ trúng đạn thật**: Đối thủ mất HP → Thêm lượt của mình
+- **Bắn đối thủ trúng đạn giả**: Đối thủ không mất HP → Mất lượt của mình
 
 ---
 
@@ -244,7 +244,8 @@ assignment-network-project/
                 │   ├── MainMenu.fxml
                 │   └── GameRoom.fxml
                 └── assets/
-                    ├── images/  (18 file PNG/GIF)
+                    ├── images/  
+                    ├── sounds/  
                     └── style/
                         └── style.css
 ```
@@ -313,7 +314,7 @@ assignment-network-project/
 - [Java Socket Programming](https://docs.oracle.com/javase/tutorial/networking/sockets/)
 - [JavaFX Documentation](https://openjfx.io/)
 - [Maven Multi-Module Projects](https://maven.apache.org/guides/mini/guide-multiple-modules.html)
-- [State Machine Pattern](https://en.wikipedia.org/wiki/Finite-state_machine)
+- [State Machine Pattern](https://gameprogrammingpatterns.com/state.html)
 - [Java Concurrency](https://docs.oracle.com/javase/tutorial/essential/concurrency/)
 
 ### Learning Resources
