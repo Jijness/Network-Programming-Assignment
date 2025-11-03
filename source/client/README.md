@@ -43,6 +43,17 @@ cd source/client
 mvn javafx:run
 ```
 
+### Cấu hình kết nối Server
+
+**Mặc định:** Client kết nối đến `localhost:8080` (test trên 1 máy)
+
+**Để test trên nhiều máy:** Nhập địa chỉ IP Server
+
+Sửa file `ServerConnection.java`:
+```java
+// Tìm dòng này:
+private static final String HOST = ""; // IP Server
+```
 ---
 
 ## 📦 CẤU TRÚC

@@ -42,6 +42,32 @@ Server chịu trách nhiệm:
 
 **Server chạy tại:** `localhost:8080`
 
+### Cấu hình Network
+
+**Mặc định:** Server lắng nghe trên `0.0.0.0:8080` (chấp nhận kết nối từ mọi IP)
+
+**Test trên 1 máy (Local):**
+- Server: `localhost:8080`
+- Client: Kết nối đến `localhost`
+
+**Test trên nhiều máy (LAN):**
+
+1. Các máy Client phải **không** kết nối đến `localhost`, mà đến IP của Server:
+  - Sửa `ServerConnection.java` trong module client
+  - Đổi `HOST = ""` (IP của máy Server)
+
+2. Khởi động Server và đảm bảo console hiển thị:
+   ```
+   Server đang khởi động trên cổng 8080...
+   ```
+
+**Lưu ý:**
+- Nếu Server không nhận được kết nối từ máy khác, kiểm tra:
+  - Firewall đã mở port chưa
+  - IP có đúng không (ping từ client đến server IP)
+  - Cùng mạng LAN hoặc có thể reach được
+  - Antivirus không chặn Java
+
 ---
 
 ## 📦 CẤU TRÚC

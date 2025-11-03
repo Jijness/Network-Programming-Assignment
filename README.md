@@ -10,9 +10,9 @@
 
 | STT | Họ và Tên | MSSV | Email | Đóng góp |
 |-----|-----------|------|-------|----------|
-| 1 | Nguyễn Hữu Hà | B22DCCN258 | hanh.b22cn258@stu.ptit.edu.vn | ... |
-| 2 | Nguyễn Đăng Trường | B22DCCN881 | truongnd.b22cn881@stu.ptit.edu.vn | ... |
-| 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn906@stu.ptit.edu.vn | ... |
+| 1 | Nguyễn Hữu Hà | B22DCCN258 | hanh.b22cn258@stu.ptit.edu.vn | 15%      |
+| 2 | Nguyễn Đăng Trường | B22DCCN881 | truongnd.b22cn881@stu.ptit.edu.vn | 50%      |
+| 3 | Trương Quang Vinh | B22DCCN906 | vinhtq.b22cn906@stu.ptit.edu.vn | 35%      |
 
 **Tên nhóm:** Nhóm 03 – Lập trình mạng  
 **Chủ đề đã đăng ký:** Game Server - TCP Socket Communication
@@ -97,8 +97,8 @@ mvn javafx:run
 
 ### 5. Kiểm thử nhanh
 
-1. **PvE Test**: Mở 1 client → chọn "Play vs Bot"
-2. **PvP Test**: Mở 2 clients → cả 2 chọn "Find Match"
+1. **PvE Test**: Mở 1 client → chọn "Chơi với máy (PvE)"
+2. **PvP Test**: Mở 2 clients → cả 2 chọn "Tìm trận PvP"
 3. Kiểm tra console server xem log kết nối
 
 ---
@@ -142,7 +142,7 @@ public class Packet implements Serializable {
 ### Khái niệm cơ bản
 
 - **Health**: Mỗi người chơi có 4 HP
-- **Shells**: 8 viên đạn (3 thật + 2 giả, shuffle ngẫu nhiên)
+- **Shells**: 2-8 viên đạn (3 thật + 2 giả, shuffle ngẫu nhiên)
 - **Items**: 5 loại item đặc biệt
 - **Đích thắng**: Làm đối thủ hết HP trước
 
