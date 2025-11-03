@@ -30,7 +30,9 @@
 
 **Cấu trúc logic tổng quát:**
 ```
-Client (JavaFX)  <--TCP Socket-->  Server (Game Logic)  <--Common Protocol-->
+Client (JavaFX)  <--TCP Socket-->  Server (Game Logic)  
+        |                                |
+        ----------Common Protocol---------
 ```
 
 **Sơ đồ hệ thống:**
